@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-11-28T21:12:43.855Z",
-  "finished_at": "2026-11-28T21:20:15.161Z",
+  "started_at": "2026-11-29T14:28:14.537Z",
+  "finished_at": "2026-11-29T14:32:41.000Z",
   "duration_seconds": 156,
-  "validate_seconds": 295,
+  "validate_seconds": 111,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 105,
-  "new_jobs": 32,
-  "removed_jobs": 32,
+  "verified_jobs": 125,
+  "new_jobs": 40,
+  "removed_jobs": 40,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 105,
+    "live": 125,
     "loginRequired": 0,
-    "dead": 22,
-    "noSignal": 11,
+    "dead": 23,
+    "noSignal": 1,
     "redirected": 0,
-    "documents": 38,
-    "unreachable": 12
+    "documents": 36,
+    "unreachable": 1
   },
   "source_status": [
     {
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "169 job(s) from 10 category page(s)"
+      "detail": "170 job(s) from 10 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -330,8 +330,8 @@
       "id": "linkedin.com",
       "label": "LinkedIn Jobs",
       "tier": 2,
-      "status": "blocked",
-      "detail": "rate-limited / refused on 3 request(s)"
+      "status": "ok",
+      "detail": "154 job(s) from 11 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -346,9 +346,9 @@
     "company-careers": 2,
     "tech-ats": 57,
     "naukri": 0,
-    "apna": 169,
+    "apna": 170,
     "indeed": 0,
-    "linkedin": 0
+    "linkedin": 154
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -357,5 +357,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 70
+  "dropped_records": 146
 }
