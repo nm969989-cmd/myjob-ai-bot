@@ -1,11 +1,11 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-11-29T14:28:14.537Z
-- **Finished:** 2026-11-29T14:32:41.000Z
-- **Duration:** 156 s
+- **Started:** 2026-11-29T21:25:13.755Z
+- **Finished:** 2026-11-29T21:29:39.728Z
+- **Duration:** 157 s
 - **Trigger:** GitHub Actions (schedule)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 125** (kept this run: 150, new: 40, gone since last run: 40)
+- **Live verified jobs: 126** (kept this run: 150, new: 15, gone since last run: 15)
 
 ## Results per source
 
@@ -47,7 +47,7 @@
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
 | apna.co | 2 | :white_check_mark: ok | 73 | 37 | 170 job(s) from 10 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 36 | 37 | 154 job(s) from 11 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 38 | 37 | 156 job(s) from 12 search request(s) |
 | Naukri.com | 2 | :x: blocked | 0 | 0 | Naukri returned no job cards to a headless browser either |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,80 +57,58 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 125 |
+| :white_check_mark: Verified live | 126 |
 | Government documents verified | 36 |
 | Login required (kept, not published) | 0 |
 | Page did not look like a job (no_job_signal) | 1 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 23 |
+| Dead link (HTTP 4xx/5xx) | 22 |
 | Could not be reached | 1 |
 
-## New this run (40)
+## New this run (15)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Accountant/ Accounts Executive | Astraes Engineering Private Limited | Puducherry | Accounting & Finance | yes | https://apna.co/job/bengaluru-bangalore-region/accountant-accounts-executive-599799582 |
-| Accounts Executive | GSKN Management & Consultant | Puducherry | Accounting & Finance | yes | https://apna.co/job/bengaluru-bangalore-region/accounts-executive-632856356 |
-| Accountant | SyntLang Pvt. Ltd. | Chennai | Accounting & Finance | yes | https://apna.co/job/chennai-region/accountant-925699318 |
-| Medical Coding Jobs for Bioinfomatics and Biochemistry Grad… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-and-biochemistry-graduates-at-achievers-spot-4463824652 |
-| L1 – Junior Software Developer ( THE BUILDER ) | Wonder Worth Solutions | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-developer-the-builder-at-wonder-worth-solutions-4479031515 |
-| THE BUILDER – Product Engineer | Wonder Worth Solutions | Vellore | Other | yes | https://in.linkedin.com/jobs/view/the-builder-%E2%80%93-product-engineer-at-wonder-worth-solutions-4479024608 |
-| Associate Data Engineer Position filled | Irastrive Technologies Private Lim… | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/associate-data-engineer-position-filled-at-irastrive-technologies-private-limited-4416217228 |
-| QX Impact - Senior Data Engineer - ETL/Python | QX Impact | Tamil Nadu | Software | no (http_429) | https://in.linkedin.com/jobs/view/qx-impact-senior-data-engineer-etl-python-at-qx-impact-4476955545 |
-| Data Scientist | Larsen & Toubro | Kanchipuram | Data & Analytics | yes | https://in.linkedin.com/jobs/view/data-scientist-at-larsen-toubro-4485685415 |
-| DevOps Engineer | BHS-Sonthofen GmbH | Vellore | Software | yes | https://in.linkedin.com/jobs/view/devops-engineer-at-bhs-sonthofen-gmbh-4482595382 |
-| Jobs for Bioinfomatics and Biochemist Graduates for Medical… | Achievers Spot | Kanchipuram | Other | yes | https://in.linkedin.com/jobs/view/jobs-for-bioinfomatics-and-biochemist-graduates-for-medical-coding-at-achievers-spot-4477299818 |
-| L4 – Team Lead – Software Developer – (THE BUILDER) | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l4-%E2%80%93-team-lead-%E2%80%93-software-developer-%E2%80%93-the-builder-at-wonder-worth-solutions-4487285085 |
-| L4 – Team Lead – Software Developer – (THE BUILDER) | Wonder Worth Solutions | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/l4-%E2%80%93-team-lead-%E2%80%93-software-developer-%E2%80%93-the-builder-at-wonder-worth-solutions-4479042010 |
-| Senior Amazon Connect Developer (Python and Bedrock) | Miratech | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-amazon-connect-developer-python-and-bedrock-at-miratech-4493836757 |
-| Salesforce Developer | SuccessMetrics Corp | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/salesforce-developer-at-successmetrics-corp-4442574293 |
-| Senior Genesys Routing Developer with Amazon Connect | Miratech | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-genesys-routing-developer-with-amazon-connect-at-miratech-4493846289 |
-| Senior Salesforce Developer | SuccessMetrics Corp | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-salesforce-developer-at-successmetrics-corp-4442558941 |
-| Integrations Engineer | DrDoctor | Puducherry | Other | no (http_429) | https://in.linkedin.com/jobs/view/integrations-engineer-at-drdoctor-4444153802 |
-| WEB WORDPRESS ( JUNIOR FULLTIME) | HyperZ Digital | Puducherry | Other | yes | https://in.linkedin.com/jobs/view/web-wordpress-junior-fulltime-at-hyperz-digital-4461484242 |
-| WEB WORDPRESS (INTERN – FULLTIME) | HyperZ Digital | Puducherry | Other | yes | https://in.linkedin.com/jobs/view/web-wordpress-intern-%E2%80%93-fulltime-at-hyperz-digital-4461806167 |
-| SAP CPI Principal Architect | NTT DATA North America | Tamil Nadu | Other | no (http_429) | https://in.linkedin.com/jobs/view/sap-cpi-principal-architect-at-ntt-data-north-america-4411617572 |
-| Salesforce Architect | SuccessMetrics Corp | Puducherry | Sales & Marketing | no (http_429) | https://in.linkedin.com/jobs/view/salesforce-architect-at-successmetrics-corp-4442579072 |
-| Engineer 2, Software Development & Engineering | Comcast | Chennai | Software | yes | https://in.linkedin.com/jobs/view/engineer-2-software-development-engineering-at-comcast-4495320213 |
-| Software Engineer II | Rocket India | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-engineer-ii-at-rocket-india-4492968763 |
-| Sr. Software Engineer (Python) | BigThinkCode | Chennai | Software | yes | https://in.linkedin.com/jobs/view/sr-software-engineer-python-at-bigthinkcode-4339895870 |
-| Full Stack Developer-Angular | UST | Chennai | Software | yes | https://in.linkedin.com/jobs/view/full-stack-developer-angular-at-ust-4457234516 |
-| Software Development Engineer II, Amazon Now (Tez) | Amazon | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-development-engineer-ii-amazon-now-tez-at-amazon-4490760961 |
-| Jr. Programmer / Developer | Larsen & Toubro | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/jr-programmer-developer-at-larsen-toubro-4491147111 |
-| Fullstack Java With Angular-Software Engineer II | Deloitte | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/fullstack-java-with-angular-software-engineer-ii-at-deloitte-4424676269 |
-| Senior Software Engineer .Net Full Stack | NCR Voyix | Chennai | Software | yes | https://in.linkedin.com/jobs/view/senior-software-engineer-net-full-stack-at-ncr-voyix-4495804671 |
+| Java Specialist I - Software Engineering | UST | Chennai | Software | yes | https://in.linkedin.com/jobs/view/java-specialist-i-software-engineering-at-ust-4488533625 |
+| Opening for Lifescience and Paramedical Graduates | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/opening-for-lifescience-and-paramedical-graduates-at-achievers-spot-4485194980 |
+| Vacancy for Lifescience and Paramedical Graduates | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/vacancy-for-lifescience-and-paramedical-graduates-at-achievers-spot-4487646344 |
+| PYP Music teacher | Lady Andal School | Vellore | Teaching | yes | https://in.linkedin.com/jobs/view/pyp-music-teacher-at-lady-andal-school-4494996594 |
+| Gynecologist | MediVaah | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/gynecologist-at-medivaah-4494782743 |
+| Digital Banking- FOS- TIRUVANNAMALAI | IndBank Global Support Services Li… | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/digital-banking-fos-tiruvannamalai-at-indbank-global-support-services-limited-4490321354 |
+| Officer -Micro banking Collections-Karnataka | Ujjivan Small Finance Bank | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/officer-micro-banking-collections-karnataka-at-ujjivan-small-finance-bank-4490787447 |
+| Loan Officer - MB - South 2 | Ujjivan Small Finance Bank | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/loan-officer-mb-south-2-at-ujjivan-small-finance-bank-4491746408 |
+| Sales And Marketing Specialist | BUVE DEVELOPERS | Tiruvannamalai | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/sales-and-marketing-specialist-4494321575 |
+| Front Office Managers, Aesthetic Nurses, Aestheticians, Pha… | Chennai Plastic Surgery | Tiruvannamalai | Healthcare | yes | https://in.linkedin.com/jobs/view/front-office-managers-aesthetic-nurses-aestheticians-pharmacists-at-chennai-plastic-surgery-4491814043 |
+| Vacncy for Anesthesiologist and Cardiac Care Technologist G… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/vacncy-for-anesthesiologist-and-cardiac-care-technologist-grad-at-achievers-spot-4491806702 |
+| Customer Relationship Officer | Ujjivan Small Finance Bank | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/customer-relationship-officer-at-ujjivan-small-finance-bank-4488816197 |
+| Medical Coding Analyst | Achievers Spot | Vellore | Data & Analytics | yes | https://in.linkedin.com/jobs/view/medical-coding-analyst-at-achievers-spot-4447636771 |
+| Customer Relationship Officer - MB - South 2 | Ujjivan Small Finance Bank | Vellore | Other | yes | https://in.linkedin.com/jobs/view/customer-relationship-officer-mb-south-2-at-ujjivan-small-finance-bank-4488169753 |
+| Auditor | The vellore kitchen | Vellore | Accounting & Finance | yes | https://in.linkedin.com/jobs/view/auditor-4485190898 |
 
-_(showing the first 30 of 40)_
+## Gone since last run (15)
 
-## Gone since last run (40)
-
-- Senior Engineer - CMDB OT & Discovery (AstraZeneca)
-- Sr Specialist - Business Support (AstraZeneca)
-- Lead Consultant - SAP EWM (AstraZeneca)
-- Senior Engineer - End User Virtualisation (AstraZeneca)
-- Platform Engineer – Enterprise Golden Paths & Automated Governance (AstraZeneca)
-- Senior Consultant - AI Platform Lead (AstraZeneca)
-- Associate Director CMC Technical Authoring (AstraZeneca)
-- CMC Technical Authoring Manager (AstraZeneca)
-- Director, Hardware Asset Management (AstraZeneca)
-- Business Development Executive (BDE) (Armor Ventures LLP)
-- Team Member/ Shift Manager (Subway)
-- VMC HMC Programmer And Setter Cum Operator (Yae Cube Equipments)
-- Account Executive (Accounting),DIGITAL MARKETING,HUMAN RESOURCE (Austra RCM Private Limited)
-- Branch Manager - Gold Loans (Suryoday small finance bank)
-- Business Development Executive (BDE) (Kotak Mahindra Life Insurance Co)
-- Campaign Manager (Cynosure Corporate Solutions)
-- ETS OPERATIONS ACCOUNT MANAGER | PAN INDIA (2Coms Consulting Pvt Ltd.)
-- Marketing Manager (AVMM Property Private Limited)
-- Payroll Executive (Gesco Healthcare Private Limited)
-- Project Manager (Aarthi Associates)
+- Fullstack Java With Angular-Software Engineer II (Deloitte)
+- L4 – Team Lead – Software Developer – (THE BUILDER) (Wonder Worth Solutions)
+- DevOps Engineer (BHS-Sonthofen GmbH)
+- Opening for Lifescience and Paramedical Grad (Achievers Spot)
+- THE BUILDER – Product Engineer (Wonder Worth Solutions)
+- L1 – Junior Software Developer ( THE BUILDER ) (Wonder Worth Solutions)
+- L4 – Team Lead – Software Developer – (THE BUILDER) (Wonder Worth Solutions)
+- Associate Data Engineer Position filled (Irastrive Technologies Private Limited)
+- Data Scientist (Larsen & Toubro)
+- Vacancy for Bsc Chemistry, Msc Chemistry, Organic and Inorganic Chemi… (Achievers Spot)
+- Jobs for Bioinfomatics and Biochemist Graduates for Medical Coding (Achievers Spot)
+- MEDICAL REPRESENTATIVE (Himalaya Wellness Company)
+- Guest Relations Executive - Front Office (NU Hospitals)
+- SAP CPI Principal Architect (NTT DATA North America)
+- QX Impact - Senior Data Engineer - ETL/Python (QX Impact)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 146 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 148 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
