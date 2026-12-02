@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-01T04:03:26.457Z",
-  "finished_at": "2026-12-01T04:07:58.392Z",
-  "duration_seconds": 156,
-  "validate_seconds": 116,
+  "started_at": "2026-12-02T00:09:12.644Z",
+  "finished_at": "2026-12-02T00:15:36.653Z",
+  "duration_seconds": 157,
+  "validate_seconds": 227,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 125,
-  "new_jobs": 16,
-  "removed_jobs": 16,
+  "verified_jobs": 109,
+  "new_jobs": 40,
+  "removed_jobs": 40,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 125,
+    "live": 109,
     "loginRequired": 0,
     "dead": 23,
-    "noSignal": 1,
+    "noSignal": 9,
     "redirected": 0,
-    "documents": 36,
-    "unreachable": 1
+    "documents": 37,
+    "unreachable": 9
   },
   "source_status": [
     {
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "15 opening(s) in Tamil Nadu"
+      "detail": "16 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -107,7 +107,7 @@
       "label": "Coimbatore District Collectorate",
       "tier": 1,
       "status": "ok",
-      "detail": "4 notice(s) on Coimbatore District portal"
+      "detail": "3 notice(s) on Coimbatore District portal"
     },
     {
       "id": "cuddalore.nic.in",
@@ -128,7 +128,7 @@
       "label": "erode.nic.in",
       "tier": 1,
       "status": "ok",
-      "detail": "3 notice(s) on Erode District portal"
+      "detail": "4 notice(s) on Erode District portal"
     },
     {
       "id": "freshersworld.com",
@@ -142,7 +142,7 @@
       "label": "Freshworks",
       "tier": 1,
       "status": "ok",
-      "detail": "17 opening(s) in Tamil Nadu"
+      "detail": "16 opening(s) in Tamil Nadu"
     },
     {
       "id": "hcltech.com",
@@ -191,21 +191,21 @@
       "label": "Madurai District Collectorate",
       "tier": 1,
       "status": "ok",
-      "detail": "1 notice(s) on Madurai District portal"
+      "detail": "2 notice(s) on Madurai District portal"
     },
     {
       "id": "paypal.com",
       "label": "paypal.com",
       "tier": 1,
       "status": "ok",
-      "detail": "2 opening(s) in Tamil Nadu"
+      "detail": "3 opening(s) in Tamil Nadu"
     },
     {
       "id": "bosch.in",
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "18 opening(s) in Tamil Nadu"
+      "detail": "17 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
@@ -233,7 +233,7 @@
       "label": "thoothukudi.nic.in",
       "tier": 1,
       "status": "ok",
-      "detail": "2 notice(s) on Thoothukudi District portal"
+      "detail": "3 notice(s) on Thoothukudi District portal"
     },
     {
       "id": "tirunelveli.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "168 job(s) from 10 category page(s)"
+      "detail": "170 job(s) from 10 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "153 job(s) from 10 search request(s)"
+      "detail": "17 job(s) from 4 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,13 +342,13 @@
     }
   ],
   "per_source": {
-    "govt-tn": 62,
+    "govt-tn": 64,
     "company-careers": 2,
     "tech-ats": 56,
     "naukri": 0,
-    "apna": 168,
+    "apna": 170,
     "indeed": 0,
-    "linkedin": 153
+    "linkedin": 17
   },
   "dead_domains": {
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
@@ -357,5 +357,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 127
+  "dropped_records": 80
 }
