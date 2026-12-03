@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-02T11:56:29.588Z",
-  "finished_at": "2026-12-02T12:00:57.165Z",
-  "duration_seconds": 160,
-  "validate_seconds": 108,
+  "started_at": "2026-12-03T05:26:14.449Z",
+  "finished_at": "2026-12-03T05:30:40.338Z",
+  "duration_seconds": 156,
+  "validate_seconds": 110,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 123,
-  "new_jobs": 37,
-  "removed_jobs": 37,
+  "verified_jobs": 122,
+  "new_jobs": 9,
+  "removed_jobs": 9,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 123,
+    "live": 122,
     "loginRequired": 0,
     "dead": 26,
     "noSignal": 1,
     "redirected": 0,
-    "documents": 37,
-    "unreachable": 0
+    "documents": 36,
+    "unreachable": 1
   },
   "source_status": [
     {
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "16 opening(s) in Tamil Nadu"
+      "detail": "14 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -142,7 +142,7 @@
       "label": "Freshworks",
       "tier": 1,
       "status": "ok",
-      "detail": "14 opening(s) in Tamil Nadu"
+      "detail": "15 opening(s) in Tamil Nadu"
     },
     {
       "id": "hcltech.com",
@@ -240,7 +240,7 @@
       "label": "Tirunelveli District Collectorate",
       "tier": 1,
       "status": "ok",
-      "detail": "1 notice(s) on Tirunelveli District portal"
+      "detail": "2 notice(s) on Tirunelveli District portal"
     },
     {
       "id": "tiruppur.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "170 job(s) from 10 category page(s)"
+      "detail": "150 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "152 job(s) from 12 search request(s)"
+      "detail": "155 job(s) from 8 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,20 +342,20 @@
     }
   ],
   "per_source": {
-    "govt-tn": 66,
+    "govt-tn": 67,
     "company-careers": 2,
-    "tech-ats": 55,
+    "tech-ats": 54,
     "naukri": 0,
-    "apna": 170,
+    "apna": 150,
     "indeed": 0,
-    "linkedin": 152
+    "linkedin": 155
   },
   "dead_domains": {
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 138
+  "dropped_records": 137
 }
