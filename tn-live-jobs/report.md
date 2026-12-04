@@ -1,23 +1,23 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-04T06:12:34.139Z
-- **Finished:** 2026-12-04T06:19:10.681Z
+- **Started:** 2026-12-04T21:34:03.629Z
+- **Finished:** 2026-12-04T21:38:50.639Z
 - **Duration:** 157 s
 - **Trigger:** GitHub Actions (schedule)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 97** (kept this run: 150, new: 39, gone since last run: 39)
+- **Live verified jobs: 121** (kept this run: 150, new: 36, gone since last run: 36)
 
 ## Results per source
 
 | Source | Tier | Status | Found | In this run | Note |
 | --- | --- | --- | --- | --- | --- |
-| astrazeneca.com | 1 | :white_check_mark: ok | 0 | 11 | 11 opening(s) in Tamil Nadu |
+| astrazeneca.com | 1 | :white_check_mark: ok | 8 | 5 | 13 opening(s) in Tamil Nadu |
 | Avery Dennison | 1 | :white_check_mark: ok | 0 | 4 | 4 opening(s) in Tamil Nadu |
 | chennai.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Chennai District portal |
 | Cognizant | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
-| Coimbatore District Collectorate | 1 | :white_check_mark: ok | 0 | 3 | 3 notice(s) on Coimbatore District portal |
-| cuddalore.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Cuddalore District portal |
-| dindigul.nic.in | 1 | :white_check_mark: ok | 3 | 0 | 4 notice(s) on Dindigul District portal |
+| Coimbatore District Collectorate | 1 | :white_check_mark: ok | 2 | 1 | 3 notice(s) on Coimbatore District portal |
+| cuddalore.nic.in | 1 | :white_check_mark: ok | 0 | 0 | 1 notice(s) on Cuddalore District portal |
+| dindigul.nic.in | 1 | :white_check_mark: ok | 4 | 0 | 5 notice(s) on Dindigul District portal |
 | erode.nic.in | 1 | :white_check_mark: ok | 4 | 0 | 4 notice(s) on Erode District portal |
 | Freshersworld | 1 | :grey_question: no listings | 0 | 0 | 0 job(s) from 12 listing page(s) |
 | Freshworks | 1 | :white_check_mark: ok | 0 | 15 | 15 opening(s) in Tamil Nadu |
@@ -25,16 +25,16 @@
 | Infosys | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | kanchipuram.nic.in | 1 | :x: unreachable | 0 | 0 | fetch failed for https://kanchipuram.nic.in/notice_category/recruitment/: fetch failed |
 | kanyakumari.nic.in | 1 | :x: unreachable | 0 | 0 | fetch failed for https://kanyakumari.nic.in/notice_category/recruitment/: fetch failed |
-| karur.nic.in | 1 | :white_check_mark: ok | 1 | 0 | 2 notice(s) on Karur District portal |
+| karur.nic.in | 1 | :white_check_mark: ok | 2 | 0 | 3 notice(s) on Karur District portal |
 | kyndryl.com | 1 | :grey_question: no listings | 0 | 0 | 0 opening(s) in Tamil Nadu |
-| Madurai District Collectorate | 1 | :white_check_mark: ok | 0 | 2 | 2 notice(s) on Madurai District portal |
-| paypal.com | 1 | :white_check_mark: ok | 2 | 1 | 3 opening(s) in Tamil Nadu |
+| Madurai District Collectorate | 1 | :white_check_mark: ok | 2 | 0 | 2 notice(s) on Madurai District portal |
+| paypal.com | 1 | :white_check_mark: ok | 3 | 0 | 3 opening(s) in Tamil Nadu |
 | Robert Bosch India | 1 | :white_check_mark: ok | 0 | 15 | 15 opening(s) in Tamil Nadu |
-| Salem District Collectorate | 1 | :white_check_mark: ok | 0 | 1 | 1 notice(s) on Salem District portal |
+| Salem District Collectorate | 1 | :white_check_mark: ok | 1 | 0 | 1 notice(s) on Salem District portal |
 | Tata Consultancy Services | 1 | :x: blocked | 0 | 0 | fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed |
-| thanjavur.nic.in | 1 | :white_check_mark: ok | 1 | 0 | 1 notice(s) on Thanjavur District portal |
+| thanjavur.nic.in | 1 | :white_check_mark: ok | 2 | 0 | 2 notice(s) on Thanjavur District portal |
 | thoothukudi.nic.in | 1 | :white_check_mark: ok | 3 | 0 | 3 notice(s) on Thoothukudi District portal |
-| Tirunelveli District Collectorate | 1 | :white_check_mark: ok | 1 | 2 | 3 notice(s) on Tirunelveli District portal |
+| Tirunelveli District Collectorate | 1 | :white_check_mark: ok | 3 | 0 | 3 notice(s) on Tirunelveli District portal |
 | tiruppur.nic.in | 1 | :white_check_mark: ok | 2 | 0 | 2 notice(s) on Tiruppur District portal |
 | TN Employment & Training | 1 | :x: unreachable | 0 | 0 | fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed |
 | TN Employment Exchange | 1 | :x: unreachable | 0 | 0 | fetch failed for https://employment.tn.gov.in/: fetch failed |
@@ -45,9 +45,9 @@
 | vellore.nic.in | 1 | :white_check_mark: ok | 0 | 2 | 2 notice(s) on Vellore District portal |
 | Wipro | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
-| apna.co | 2 | :white_check_mark: ok | 58 | 46 | 169 job(s) from 10 category page(s) |
+| apna.co | 2 | :white_check_mark: ok | 71 | 38 | 173 job(s) from 10 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 0 | 10 | 20 job(s) from 4 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 0 | 32 | 61 job(s) from 7 search request(s) |
 | Naukri.com | 2 | :x: blocked | 0 | 0 | Naukri returned no job cards to a headless browser either |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,80 +57,80 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 97 |
-| Government documents verified | 28 |
+| :white_check_mark: Verified live | 121 |
+| Government documents verified | 36 |
 | Login required (kept, not published) | 0 |
-| Page did not look like a job (no_job_signal) | 11 |
+| Page did not look like a job (no_job_signal) | 5 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 25 |
-| Could not be reached | 17 |
+| Dead link (HTTP 4xx/5xx) | 22 |
+| Could not be reached | 2 |
 
-## New this run (39)
+## New this run (36)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Admission Counsellor | La Bake Amore | Tamil Nadu | Other | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/admission-counsellor-817341056 |
-| Data Management Executive | Ysw Learning Private Limited | Tamil Nadu | Other | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/data-management-executive-119970333 |
-| Electrical Draftsman | E-Matrix Consulting Engineers Priv… | Tamil Nadu | Other | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/electrical-draftsman-366931515 |
-| Financial Advisor | Axis Max Life Insurance Company Li… | Puducherry | Other | yes | https://apna.co/job/pondicherry-puducherry-region/financial-advisor-551516961 |
-| Accountant | SyntLang Pvt. Ltd. | Chennai | Accounting & Finance | yes | https://apna.co/job/chennai-region/accountant-925699318 |
-| VMC Setter | Adecco | Chennai | Other | yes | https://apna.co/job/chennai-region/vmc-setter-237815818 |
-| Premium Acquisition Manager For Leading Bank | The Banyan Hr Consults Chennai | Chennai | Other | yes | https://apna.co/job/chennai-region/premium-acquisition-manager-for-leading-bank-414602978 |
-| Senior Accountant | Karthik Computers | Chennai | Accounting & Finance | yes | https://apna.co/job/chennai-region/senior-accountant-55324906 |
-| Account Executive (Accounting),DIGITAL MARKETING,HUMAN RESO… | Austra RCM Private Limited | Chennai | Accounting & Finance | yes | https://apna.co/job/chennai/account-executive-accounting-digital-marketing-hum-607779067 |
-| Project Manager | Aarthi Associates | Chennai | Other | no (http_481) | https://apna.co/job/chennai/project-manager-953812650 |
-| Collection Manager | Finagg Technologies Private Limited | Chennai | Other | no (http_481) | https://apna.co/job/chennai/collection-manager-898336323 |
-| Team Leader | Kotak Life Insurance | Chennai | Other | no (http_481) | https://apna.co/job/chennai/team-leader-338447713 |
-| Uber Bike Rider-Joining Bonus Upto 2500 | Uber | Chennai | Other | no (http_481) | https://apna.co/job/chennai/uber-bike-rider-joining-bonus-upto-2500-286357447 |
-| Team Leader | Kotak Life Insurance | Chennai | Other | no (http_481) | https://apna.co/job/chennai/team-leader-956610454 |
-| SALES EXECUTIVE /SALES ENGINEER -FIELD WORK | Productivity Solutions Private Lim… | Chennai | Sales & Marketing | no (http_481) | https://apna.co/job/chennai/sales-executive-sales-engineer-field-work-864814504 |
-| L1 – Junior Software Developer ( THE BUILDER ) | Wonder Worth Solutions | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-developer-the-builder-at-wonder-worth-solutions-4487276562 |
-| L4 – Team Lead – Software Developer – (THE BUILDER) | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l4-%E2%80%93-team-lead-%E2%80%93-software-developer-%E2%80%93-the-builder-at-wonder-worth-solutions-4479042010 |
-| L1 – Junior Machine Learner – THE ORACLE | Wonder Worth Solutions | Vellore | Other | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-machine-learner-%E2%80%93-the-oracle-at-wonder-worth-solutions-4479028573 |
-| L6 – Supervisor – Software Developer | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l6-%E2%80%93-supervisor-%E2%80%93-software-developer-at-wonder-worth-solutions-4479021817 |
-| L2 -Software Tester | Wonder Worth Solutions | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/l2-software-tester-at-wonder-worth-solutions-4495508244 |
-| Senior Consultant- SAP FICO | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Senior-Consultant--SAP-FICO_R-265256-1 |
-| Lead Consultant - SAP EWM | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Lead-Consultant---SAP-EWM_R-261421-1 |
-| Senior Consultant - AI Platform Lead | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Senior-Consultant---AI-Platform-Lead_R-264538-1 |
-| Director, Hardware Asset Management | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/ETS---Change-Management---Infra-Lifecycle-Lead---Chennai---Guadalajara_R-264641-1 |
-| Lead Consultant - S/4HANA – IT Product Manager - Tax | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Lead-Consultant---S-4HANA---IT-Product-Manager---Tax_R-264535 |
-| Lead SAC Functional Consultant – Finance Planning | AstraZeneca | Chennai | Accounting & Finance | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Lead-SAC-Functional-Consultant---Finance-Planning_R-263792-1 |
-| Senior Consultant - Data Migration, Cleanse and Harmonizati… | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Senior-Consultant---Data-Migration--Cleanse-and-Harmonization-Specialist_R-263678-1 |
-| Senior Consultant – Business Systems Analyst – Coupa | AstraZeneca | Chennai | Data & Analytics | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Senior-Consultant---Business-Systems-Analyst---Coupa_R-261837-1 |
-| Lead Consultant - Coupa and S/4HANA Procurement | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Lead-Consultant---Coupa-and-S-4HANA-Procurement_R-261613-1 |
-| Staff Data Scientist | PayPal | Chennai | Data & Analytics | yes | https://paypal.wd1.myworkdayjobs.com/jobs/job/Chennai-Tamil-Nadu-India/Staff-Data-Scientist_R0138621 |
+| Maintenance Manager | Image Synergy Ekxplor Private Limi… | Puducherry | Other | yes | https://apna.co/job/bengaluru-bangalore-region/maintenance-manager-159843836 |
+| Accountant | Circuit Compilers | Tamil Nadu | Accounting & Finance | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/accountant-754262302 |
+| Sign Language Interpreter | The Ameriican India Foundation Tru… | Tamil Nadu | Other | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/sign-language-interpreter-612573049 |
+| SALES OFFICER / SENIOR SALES OFFICER | Hdb Financial Services Limited | Vellore | Sales & Marketing | yes | https://apna.co/job/vellore/sales-officer-senior-sales-officer-255076116 |
+| Senior Amazon Connect Developer (Python and Bedrock) | Miratech | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-amazon-connect-developer-python-and-bedrock-at-miratech-4493836757 |
+| Web Developer | Digitalfactoryindia | Puducherry | Software | no (http_429) | https://in.linkedin.com/jobs/view/web-developer-4475732330 |
+| Salesforce Developer | SuccessMetrics Corp | Puducherry | Software | no (http_429) | https://in.linkedin.com/jobs/view/salesforce-developer-at-successmetrics-corp-4442574293 |
+| Senior Genesys Routing Developer with Amazon Connect | Miratech | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-genesys-routing-developer-with-amazon-connect-at-miratech-4493846289 |
+| Senior Salesforce Developer | SuccessMetrics Corp | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-salesforce-developer-at-successmetrics-corp-4442558941 |
+| Integrations Engineer | DrDoctor | Puducherry | Other | yes | https://in.linkedin.com/jobs/view/integrations-engineer-at-drdoctor-4444153802 |
+| WEB WORDPRESS ( JUNIOR FULLTIME) | HyperZ Digital | Puducherry | Other | yes | https://in.linkedin.com/jobs/view/web-wordpress-junior-fulltime-at-hyperz-digital-4461484242 |
+| WEB WORDPRESS (INTERN – FULLTIME) | HyperZ Digital | Puducherry | Other | no (http_429) | https://in.linkedin.com/jobs/view/web-wordpress-intern-%E2%80%93-fulltime-at-hyperz-digital-4461806167 |
+| Manager - UW B2B | Bajaj Finserv Asset Management Ltd | Puducherry | Other | yes | https://in.linkedin.com/jobs/view/manager-uw-b2b-at-bajaj-finserv-asset-management-ltd-4498545810 |
+| Salesforce Architect | SuccessMetrics Corp | Puducherry | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/salesforce-architect-at-successmetrics-corp-4442579072 |
+| Pytho Back-end Developer | Kavi India | Chennai | Software | yes | https://in.linkedin.com/jobs/view/pytho-back-end-developer-at-kavi-india-4495195672 |
+| Python Backend Developer | Kavi India | Chennai | Software | yes | https://in.linkedin.com/jobs/view/python-backend-developer-at-kavi-india-4496696971 |
+| Sr. Software Engineer (Python) | BigThinkCode | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/sr-software-engineer-python-at-bigthinkcode-4339895870 |
+| Full Stack Developer-Angular | UST | Chennai | Software | yes | https://in.linkedin.com/jobs/view/full-stack-developer-angular-at-ust-4457234516 |
+| Software Development Engineer II, Amazon Now (Tez) | Amazon | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-development-engineer-ii-amazon-now-tez-at-amazon-4490760961 |
+| Jr. Programmer / Developer | Larsen & Toubro | Chennai | Software | yes | https://in.linkedin.com/jobs/view/jr-programmer-developer-at-larsen-toubro-4491147111 |
+| Fullstack Java With Angular-Software Engineer II | Deloitte | Chennai | Software | yes | https://in.linkedin.com/jobs/view/fullstack-java-with-angular-software-engineer-ii-at-deloitte-4424676269 |
+| Senior Software Engineer .Net Full Stack | NCR Voyix | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/senior-software-engineer-net-full-stack-at-ncr-voyix-4495804671 |
+| Software Engineer II .NET | NCR Voyix | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-engineer-ii-net-at-ncr-voyix-4484456540 |
+| Software Development Engineer, Alexa Connections | Amazon | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-development-engineer-alexa-connections-at-amazon-4485217407 |
+| Jr. Customer Service Executive - India Operations, New Roll… | Tata Communications | Vellore | Other | yes | https://in.linkedin.com/jobs/view/jr-customer-service-executive-india-operations-new-rollouts-and-automation-at-tata-communications-4491894679 |
+| Customer Relationship Officer - MB - South 2 | Ujjivan Small Finance Bank | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/customer-relationship-officer-mb-south-2-at-ujjivan-small-finance-bank-4498544900 |
+| Vacncy for Anesthesiologist and Cardiac Care Technologist G… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/vacncy-for-anesthesiologist-and-cardiac-care-technologist-grad-at-achievers-spot-4491806702 |
+| Vacncy for Anesthesiologist and Cardiac Care Technologist G… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/vacncy-for-anesthesiologist-and-cardiac-care-technologist-grad-at-achievers-spot-4494780921 |
+| Customer Relationship Officer - MB - South 2 | Ujjivan Small Finance Bank | Villupuram | Other | yes | https://in.linkedin.com/jobs/view/customer-relationship-officer-mb-south-2-at-ujjivan-small-finance-bank-4496529284 |
+| PYP English Facilitator | Lady Andal School | Vellore | Other | yes | https://in.linkedin.com/jobs/view/pyp-english-facilitator-at-lady-andal-school-4488678658 |
 
-_(showing the first 30 of 39)_
+_(showing the first 30 of 36)_
 
-## Gone since last run (39)
+## Gone since last run (36)
 
-- Customer Relationship Officer - MB - South 2 (Ujjivan Small Finance Bank)
-- Home tutor & caregiver for child with Autism ( Any Degree) (private family - Special education care)
-- Jr. Programmer / Developer (Larsen & Toubro)
-- Reception Administration (Computer Institute Barugur)
-- Pytho Back-end Developer (Kavi India)
-- Business Analyst (AstraZeneca)
-- Engineer 2, Software Development & Engineering (Comcast)
-- Senior Software Engineer .Net Full Stack (NCR Voyix)
-- Fullstack Java With Angular-Software Engineer II (Deloitte)
-- Senior Amazon Connect Developer (Python and Bedrock) (Miratech)
-- Senior Genesys Routing Developer with Amazon Connect (Miratech)
-- Vacncy for Anesthesiologist and Cardiac Care Technologist Grad (Achievers Spot)
-- Full Stack Developer-Angular (UST)
-- Software Engineer II .NET (NCR Voyix)
-- Jr. Customer Service Executive - India Operations, New Rollouts and A… (Tata Communications)
-- Vacncy for Anesthesiologist and Cardiac Care Technologist Grad (Achievers Spot)
-- SAP CPI Principal Architect (NTT DATA North America)
-- Software Development Engineer II, Amazon Now (Tez) (Amazon)
-- Python Backend Developer (Kavi India)
+- L2 -Software Tester (Wonder Worth Solutions)
+- Lead Consultant - SAP EWM (AstraZeneca)
+- Senior Consultant - AI Platform Lead (AstraZeneca)
+- Director, Hardware Asset Management (AstraZeneca)
+- Lead Consultant - S/4HANA – IT Product Manager - Tax (AstraZeneca)
+- Staff Data Scientist (PayPal)
+- Lead SAC Functional Consultant – Finance Planning (AstraZeneca)
+- Senior Consultant - Data Migration, Cleanse and Harmonization Special… (AstraZeneca)
+- L4 – Team Lead – Software Developer – (THE BUILDER) (Wonder Worth Solutions)
 - L1 – Junior Software Developer ( THE BUILDER ) (Wonder Worth Solutions)
+- Lead Consultant - Coupa and S/4HANA Procurement (AstraZeneca)
+- Senior Consultant – Business Systems Analyst – Coupa (AstraZeneca)
+- L1 – Junior Machine Learner – THE ORACLE (Wonder Worth Solutions)
+- L4 – Team Lead – Software Developer – (THE BUILDER) (Wonder Worth Solutions)
+- L6 – Supervisor – Software Developer (Wonder Worth Solutions)
+- THE BUILDER – Product Engineer (Wonder Worth Solutions)
+- Associate Data Engineer Position filled (Irastrive Technologies Private Limited)
+- Account Executive (Accounting),DIGITAL MARKETING,HUMAN RESOURCE (Austra RCM Private Limited)
+- Project Engineer (Prananya Developers)
+- Sales Head (Spectrum Consultants India Pvt Ltd)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 75 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 107 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
