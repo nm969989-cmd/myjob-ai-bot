@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-04T21:34:03.629Z",
-  "finished_at": "2026-12-04T21:38:50.639Z",
+  "started_at": "2026-12-05T14:37:51.027Z",
+  "finished_at": "2026-12-05T14:42:19.016Z",
   "duration_seconds": 157,
-  "validate_seconds": 130,
+  "validate_seconds": 111,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,16 +59,16 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 121,
-  "new_jobs": 36,
-  "removed_jobs": 36,
+  "verified_jobs": 120,
+  "new_jobs": 21,
+  "removed_jobs": 21,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 121,
+    "live": 120,
     "loginRequired": 0,
-    "dead": 22,
-    "noSignal": 5,
+    "dead": 21,
+    "noSignal": 7,
     "redirected": 0,
     "documents": 36,
     "unreachable": 2
@@ -107,7 +107,7 @@
       "label": "Coimbatore District Collectorate",
       "tier": 1,
       "status": "ok",
-      "detail": "3 notice(s) on Coimbatore District portal"
+      "detail": "2 notice(s) on Coimbatore District portal"
     },
     {
       "id": "cuddalore.nic.in",
@@ -128,7 +128,7 @@
       "label": "erode.nic.in",
       "tier": 1,
       "status": "ok",
-      "detail": "4 notice(s) on Erode District portal"
+      "detail": "1 notice(s) on Erode District portal"
     },
     {
       "id": "freshersworld.com",
@@ -205,14 +205,14 @@
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "15 opening(s) in Tamil Nadu"
+      "detail": "12 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
       "label": "Salem District Collectorate",
       "tier": 1,
-      "status": "ok",
-      "detail": "1 notice(s) on Salem District portal"
+      "status": "no_listings",
+      "detail": "0 notice(s) on Salem District portal"
     },
     {
       "id": "tcs.com",
@@ -240,7 +240,7 @@
       "label": "Tirunelveli District Collectorate",
       "tier": 1,
       "status": "ok",
-      "detail": "3 notice(s) on Tirunelveli District portal"
+      "detail": "2 notice(s) on Tirunelveli District portal"
     },
     {
       "id": "tiruppur.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "173 job(s) from 10 category page(s)"
+      "detail": "171 job(s) from 10 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "61 job(s) from 7 search request(s)"
+      "detail": "153 job(s) from 10 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,20 +342,20 @@
     }
   ],
   "per_source": {
-    "govt-tn": 74,
+    "govt-tn": 68,
     "company-careers": 2,
-    "tech-ats": 50,
+    "tech-ats": 47,
     "naukri": 0,
-    "apna": 173,
+    "apna": 171,
     "indeed": 0,
-    "linkedin": 61
+    "linkedin": 153
   },
   "dead_domains": {
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 107
+  "dropped_records": 130
 }
