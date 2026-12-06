@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-06T14:37:24.437Z",
-  "finished_at": "2026-12-06T14:41:49.296Z",
-  "duration_seconds": 156,
-  "validate_seconds": 108,
+  "started_at": "2026-12-06T21:26:26.892Z",
+  "finished_at": "2026-12-06T21:33:34.670Z",
+  "duration_seconds": 157,
+  "validate_seconds": 270,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 118,
-  "new_jobs": 24,
-  "removed_jobs": 24,
+  "verified_jobs": 103,
+  "new_jobs": 34,
+  "removed_jobs": 34,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 118,
+    "live": 103,
     "loginRequired": 0,
-    "dead": 24,
-    "noSignal": 7,
+    "dead": 23,
+    "noSignal": 14,
     "redirected": 0,
     "documents": 36,
-    "unreachable": 1
+    "unreachable": 10
   },
   "source_status": [
     {
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "93 job(s) from 8 search request(s)"
+      "detail": "24 job(s) from 5 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -348,14 +348,14 @@
     "naukri": 0,
     "apna": 169,
     "indeed": 0,
-    "linkedin": 93
+    "linkedin": 24
   },
   "dead_domains": {
-    "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
+    "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 104
+  "dropped_records": 69
 }
