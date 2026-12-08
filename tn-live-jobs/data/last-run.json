@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-08T03:06:46.678Z",
-  "finished_at": "2026-12-08T03:11:22.166Z",
+  "started_at": "2026-12-08T16:59:52.988Z",
+  "finished_at": "2026-12-08T17:04:19.281Z",
   "duration_seconds": 158,
-  "validate_seconds": 117,
+  "validate_seconds": 108,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 112,
-  "new_jobs": 13,
-  "removed_jobs": 13,
+  "verified_jobs": 122,
+  "new_jobs": 38,
+  "removed_jobs": 38,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 112,
+    "live": 122,
     "loginRequired": 0,
-    "dead": 24,
-    "noSignal": 13,
+    "dead": 21,
+    "noSignal": 7,
     "redirected": 0,
-    "documents": 40,
-    "unreachable": 1
+    "documents": 36,
+    "unreachable": 0
   },
   "source_status": [
     {
@@ -86,7 +86,7 @@
       "label": "Avery Dennison",
       "tier": 1,
       "status": "ok",
-      "detail": "4 opening(s) in Tamil Nadu"
+      "detail": "5 opening(s) in Tamil Nadu"
     },
     {
       "id": "chennai.nic.in",
@@ -128,7 +128,7 @@
       "label": "erode.nic.in",
       "tier": 1,
       "status": "ok",
-      "detail": "1 notice(s) on Erode District portal"
+      "detail": "3 notice(s) on Erode District portal"
     },
     {
       "id": "freshersworld.com",
@@ -191,7 +191,7 @@
       "label": "Madurai District Collectorate",
       "tier": 1,
       "status": "ok",
-      "detail": "1 notice(s) on Madurai District portal"
+      "detail": "2 notice(s) on Madurai District portal"
     },
     {
       "id": "paypal.com",
@@ -205,7 +205,7 @@
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "11 opening(s) in Tamil Nadu"
+      "detail": "10 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "172 job(s) from 10 category page(s)"
+      "detail": "150 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "40 job(s) from 5 search request(s)"
+      "detail": "74 job(s) from 8 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,19 +342,19 @@
     }
   ],
   "per_source": {
-    "govt-tn": 64,
+    "govt-tn": 67,
     "company-careers": 2,
     "tech-ats": 48,
     "naukri": 0,
-    "apna": 172,
+    "apna": 150,
     "indeed": 0,
-    "linkedin": 40
+    "linkedin": 74
   },
   "dead_domains": {
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
-    "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
-    "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
+    "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed",
+    "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed"
   },
-  "dropped_records": 83
+  "dropped_records": 102
 }
