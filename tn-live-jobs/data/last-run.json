@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-07T17:24:54.510Z",
-  "finished_at": "2026-12-07T17:29:24.260Z",
-  "duration_seconds": 156,
-  "validate_seconds": 114,
+  "started_at": "2026-12-08T03:06:46.678Z",
+  "finished_at": "2026-12-08T03:11:22.166Z",
+  "duration_seconds": 158,
+  "validate_seconds": 117,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 113,
-  "new_jobs": 31,
-  "removed_jobs": 31,
+  "verified_jobs": 112,
+  "new_jobs": 13,
+  "removed_jobs": 13,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 113,
+    "live": 112,
     "loginRequired": 0,
-    "dead": 21,
-    "noSignal": 14,
+    "dead": 24,
+    "noSignal": 13,
     "redirected": 0,
-    "documents": 39,
-    "unreachable": 2
+    "documents": 40,
+    "unreachable": 1
   },
   "source_status": [
     {
@@ -191,7 +191,7 @@
       "label": "Madurai District Collectorate",
       "tier": 1,
       "status": "ok",
-      "detail": "2 notice(s) on Madurai District portal"
+      "detail": "1 notice(s) on Madurai District portal"
     },
     {
       "id": "paypal.com",
@@ -205,7 +205,7 @@
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "10 opening(s) in Tamil Nadu"
+      "detail": "11 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "171 job(s) from 10 category page(s)"
+      "detail": "172 job(s) from 10 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -342,19 +342,19 @@
     }
   ],
   "per_source": {
-    "govt-tn": 65,
+    "govt-tn": 64,
     "company-careers": 2,
-    "tech-ats": 47,
+    "tech-ats": 48,
     "naukri": 0,
-    "apna": 171,
+    "apna": 172,
     "indeed": 0,
     "linkedin": 40
   },
   "dead_domains": {
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
-    "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed",
-    "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed"
+    "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
+    "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 82
+  "dropped_records": 83
 }
