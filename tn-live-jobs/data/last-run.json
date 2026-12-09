@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-08T16:59:52.988Z",
-  "finished_at": "2026-12-08T17:04:19.281Z",
-  "duration_seconds": 158,
-  "validate_seconds": 108,
+  "started_at": "2026-12-09T00:15:32.864Z",
+  "finished_at": "2026-12-09T00:21:50.012Z",
+  "duration_seconds": 157,
+  "validate_seconds": 220,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 122,
-  "new_jobs": 38,
-  "removed_jobs": 38,
+  "verified_jobs": 107,
+  "new_jobs": 37,
+  "removed_jobs": 37,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 122,
+    "live": 107,
     "loginRequired": 0,
-    "dead": 21,
-    "noSignal": 7,
+    "dead": 25,
+    "noSignal": 16,
     "redirected": 0,
-    "documents": 36,
-    "unreachable": 0
+    "documents": 46,
+    "unreachable": 2
   },
   "source_status": [
     {
@@ -113,8 +113,8 @@
       "id": "cuddalore.nic.in",
       "label": "cuddalore.nic.in",
       "tier": 1,
-      "status": "ok",
-      "detail": "1 notice(s) on Cuddalore District portal"
+      "status": "unreachable",
+      "detail": "fetch failed for https://cuddalore.nic.in/notice_category/recruitment/: fetch failed"
     },
     {
       "id": "dindigul.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "150 job(s) from 9 category page(s)"
+      "detail": "151 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -330,8 +330,8 @@
       "id": "linkedin.com",
       "label": "LinkedIn Jobs",
       "tier": 2,
-      "status": "ok",
-      "detail": "74 job(s) from 8 search request(s)"
+      "status": "blocked",
+      "detail": "rate-limited / refused on 3 request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,13 +342,13 @@
     }
   ],
   "per_source": {
-    "govt-tn": 67,
+    "govt-tn": 66,
     "company-careers": 2,
     "tech-ats": 48,
     "naukri": 0,
-    "apna": 150,
+    "apna": 151,
     "indeed": 0,
-    "linkedin": 74
+    "linkedin": 0
   },
   "dead_domains": {
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
@@ -356,5 +356,5 @@
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed"
   },
-  "dropped_records": 102
+  "dropped_records": 66
 }
