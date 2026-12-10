@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-09T19:14:47.645Z",
-  "finished_at": "2026-12-09T19:19:21.584Z",
-  "duration_seconds": 157,
-  "validate_seconds": 116,
+  "started_at": "2026-12-10T04:26:00.868Z",
+  "finished_at": "2026-12-10T04:30:58.130Z",
+  "duration_seconds": 158,
+  "validate_seconds": 139,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,18 +59,18 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 120,
-  "new_jobs": 38,
-  "removed_jobs": 38,
+  "verified_jobs": 108,
+  "new_jobs": 32,
+  "removed_jobs": 32,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 120,
+    "live": 108,
     "loginRequired": 0,
-    "dead": 20,
-    "noSignal": 10,
+    "dead": 28,
+    "noSignal": 14,
     "redirected": 0,
-    "documents": 39,
+    "documents": 51,
     "unreachable": 0
   },
   "source_status": [
@@ -128,7 +128,7 @@
       "label": "erode.nic.in",
       "tier": 1,
       "status": "ok",
-      "detail": "3 notice(s) on Erode District portal"
+      "detail": "4 notice(s) on Erode District portal"
     },
     {
       "id": "freshersworld.com",
@@ -330,8 +330,8 @@
       "id": "linkedin.com",
       "label": "LinkedIn Jobs",
       "tier": 2,
-      "status": "ok",
-      "detail": "58 job(s) from 6 search request(s)"
+      "status": "blocked",
+      "detail": "rate-limited / refused on 3 request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,13 +342,13 @@
     }
   ],
   "per_source": {
-    "govt-tn": 63,
+    "govt-tn": 64,
     "company-careers": 2,
     "tech-ats": 44,
     "naukri": 0,
     "apna": 171,
     "indeed": 0,
-    "linkedin": 58
+    "linkedin": 0
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -357,5 +357,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 92
+  "dropped_records": 62
 }
