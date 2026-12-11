@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-11T06:44:27.431Z",
-  "finished_at": "2026-12-11T06:48:54.981Z",
-  "duration_seconds": 158,
-  "validate_seconds": 110,
+  "started_at": "2026-12-11T22:14:47.956Z",
+  "finished_at": "2026-12-11T22:19:12.026Z",
+  "duration_seconds": 156,
+  "validate_seconds": 108,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,18 +59,18 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 119,
-  "new_jobs": 22,
-  "removed_jobs": 22,
+  "verified_jobs": 110,
+  "new_jobs": 27,
+  "removed_jobs": 27,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 119,
+    "live": 110,
     "loginRequired": 0,
-    "dead": 21,
-    "noSignal": 10,
+    "dead": 28,
+    "noSignal": 12,
     "redirected": 0,
-    "documents": 37,
+    "documents": 40,
     "unreachable": 0
   },
   "source_status": [
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "11 opening(s) in Tamil Nadu"
+      "detail": "14 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -92,8 +92,8 @@
       "id": "chennai.nic.in",
       "label": "chennai.nic.in",
       "tier": 1,
-      "status": "no_listings",
-      "detail": "0 notice(s) on Chennai District portal"
+      "status": "ok",
+      "detail": "1 notice(s) on Chennai District portal"
     },
     {
       "id": "cognizant.com",
@@ -106,8 +106,8 @@
       "id": "coimbatore.nic.in",
       "label": "Coimbatore District Collectorate",
       "tier": 1,
-      "status": "ok",
-      "detail": "4 notice(s) on Coimbatore District portal"
+      "status": "unreachable",
+      "detail": "fetch failed for https://coimbatore.nic.in/notice_category/recruitment/: fetch failed"
     },
     {
       "id": "cuddalore.nic.in",
@@ -120,8 +120,8 @@
       "id": "dindigul.nic.in",
       "label": "dindigul.nic.in",
       "tier": 1,
-      "status": "ok",
-      "detail": "4 notice(s) on Dindigul District portal"
+      "status": "unreachable",
+      "detail": "fetch failed for https://dindigul.nic.in/notice_category/recruitment/: fetch failed"
     },
     {
       "id": "erode.nic.in",
@@ -142,7 +142,7 @@
       "label": "Freshworks",
       "tier": 1,
       "status": "ok",
-      "detail": "14 opening(s) in Tamil Nadu"
+      "detail": "15 opening(s) in Tamil Nadu"
     },
     {
       "id": "hcltech.com",
@@ -176,8 +176,8 @@
       "id": "karur.nic.in",
       "label": "karur.nic.in",
       "tier": 1,
-      "status": "ok",
-      "detail": "2 notice(s) on Karur District portal"
+      "status": "unreachable",
+      "detail": "fetch failed for https://karur.nic.in/notice_category/recruitment/: fetch failed"
     },
     {
       "id": "kyndryl.com",
@@ -190,8 +190,8 @@
       "id": "madurai.nic.in",
       "label": "Madurai District Collectorate",
       "tier": 1,
-      "status": "ok",
-      "detail": "2 notice(s) on Madurai District portal"
+      "status": "unreachable",
+      "detail": "fetch failed for https://madurai.nic.in/notice_category/recruitment/: fetch failed"
     },
     {
       "id": "paypal.com",
@@ -205,7 +205,7 @@
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "8 opening(s) in Tamil Nadu"
+      "detail": "7 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
@@ -246,8 +246,8 @@
       "id": "tiruppur.nic.in",
       "label": "tiruppur.nic.in",
       "tier": 1,
-      "status": "no_listings",
-      "detail": "0 notice(s) on Tiruppur District portal"
+      "status": "ok",
+      "detail": "1 notice(s) on Tiruppur District portal"
     },
     {
       "id": "tnvelaivaaippu.gov.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "118 job(s) from 9 search request(s)"
+      "detail": "59 job(s) from 6 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,20 +342,20 @@
     }
   ],
   "per_source": {
-    "govt-tn": 66,
+    "govt-tn": 56,
     "company-careers": 2,
-    "tech-ats": 41,
+    "tech-ats": 44,
     "naukri": 0,
     "apna": 170,
     "indeed": 0,
-    "linkedin": 118
+    "linkedin": 59
   },
   "dead_domains": {
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 119
+  "dropped_records": 86
 }
