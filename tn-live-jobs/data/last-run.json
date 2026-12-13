@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-13T05:20:08.866Z",
-  "finished_at": "2026-12-13T05:25:14.039Z",
-  "duration_seconds": 157,
-  "validate_seconds": 148,
+  "started_at": "2026-12-13T20:11:38.430Z",
+  "finished_at": "2026-12-13T20:16:42.434Z",
+  "duration_seconds": 158,
+  "validate_seconds": 146,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,27 +59,27 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 110,
-  "new_jobs": 12,
-  "removed_jobs": 12,
+  "verified_jobs": 120,
+  "new_jobs": 36,
+  "removed_jobs": 36,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 110,
+    "live": 120,
     "loginRequired": 0,
-    "dead": 23,
-    "noSignal": 14,
+    "dead": 29,
+    "noSignal": 1,
     "redirected": 0,
-    "documents": 39,
-    "unreachable": 3
+    "documents": 52,
+    "unreachable": 0
   },
   "source_status": [
     {
       "id": "astrazeneca.com",
       "label": "astrazeneca.com",
       "tier": 1,
-      "status": "ok",
-      "detail": "14 opening(s) in Tamil Nadu"
+      "status": "unreachable",
+      "detail": "HTTP 429 for https://astrazeneca.wd3.myworkdayjobs.com/wday/cxs/astrazeneca/Careers/jobs"
     },
     {
       "id": "averydennison.com",
@@ -121,7 +121,7 @@
       "label": "dindigul.nic.in",
       "tier": 1,
       "status": "ok",
-      "detail": "4 notice(s) on Dindigul District portal"
+      "detail": "3 notice(s) on Dindigul District portal"
     },
     {
       "id": "erode.nic.in",
@@ -183,8 +183,8 @@
       "id": "kyndryl.com",
       "label": "kyndryl.com",
       "tier": 1,
-      "status": "no_listings",
-      "detail": "0 opening(s) in Tamil Nadu"
+      "status": "unreachable",
+      "detail": "HTTP 429 for https://kyndryl.wd5.myworkdayjobs.com/wday/cxs/kyndryl/KyndrylProfessionalCareers/jobs"
     },
     {
       "id": "madurai.nic.in",
@@ -197,15 +197,15 @@
       "id": "paypal.com",
       "label": "paypal.com",
       "tier": 1,
-      "status": "ok",
-      "detail": "3 opening(s) in Tamil Nadu"
+      "status": "unreachable",
+      "detail": "HTTP 429 for https://paypal.wd1.myworkdayjobs.com/wday/cxs/paypal/jobs/jobs"
     },
     {
       "id": "bosch.in",
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "7 opening(s) in Tamil Nadu"
+      "detail": "13 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "173 job(s) from 10 category page(s)"
+      "detail": "151 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "40 job(s) from 5 search request(s)"
+      "detail": "20 job(s) from 4 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,13 +342,13 @@
     }
   ],
   "per_source": {
-    "govt-tn": 69,
+    "govt-tn": 68,
     "company-careers": 2,
-    "tech-ats": 44,
+    "tech-ats": 33,
     "naukri": 0,
-    "apna": 173,
+    "apna": 151,
     "indeed": 0,
-    "linkedin": 40
+    "linkedin": 20
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -357,5 +357,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 88
+  "dropped_records": 63
 }
