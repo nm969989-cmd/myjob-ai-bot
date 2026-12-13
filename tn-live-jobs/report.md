@@ -1,11 +1,11 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-12T20:57:16.443Z
-- **Finished:** 2026-12-12T21:02:39.122Z
-- **Duration:** 155 s
+- **Started:** 2026-12-13T05:20:08.866Z
+- **Finished:** 2026-12-13T05:25:14.039Z
+- **Duration:** 157 s
 - **Trigger:** GitHub Actions (schedule)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 107** (kept this run: 150, new: 15, gone since last run: 15)
+- **Live verified jobs: 110** (kept this run: 150, new: 12, gone since last run: 12)
 
 ## Results per source
 
@@ -27,14 +27,14 @@
 | kanyakumari.nic.in | 1 | :x: unreachable | 0 | 0 | fetch failed for https://kanyakumari.nic.in/notice_category/recruitment/: fetch failed |
 | karur.nic.in | 1 | :white_check_mark: ok | 1 | 0 | 2 notice(s) on Karur District portal |
 | kyndryl.com | 1 | :grey_question: no listings | 0 | 0 | 0 opening(s) in Tamil Nadu |
-| Madurai District Collectorate | 1 | :white_check_mark: ok | 0 | 2 | 2 notice(s) on Madurai District portal |
-| paypal.com | 1 | :white_check_mark: ok | 0 | 3 | 3 opening(s) in Tamil Nadu |
+| Madurai District Collectorate | 1 | :white_check_mark: ok | 2 | 0 | 2 notice(s) on Madurai District portal |
+| paypal.com | 1 | :white_check_mark: ok | 1 | 2 | 3 opening(s) in Tamil Nadu |
 | Robert Bosch India | 1 | :white_check_mark: ok | 0 | 7 | 7 opening(s) in Tamil Nadu |
-| Salem District Collectorate | 1 | :white_check_mark: ok | 0 | 1 | 1 notice(s) on Salem District portal |
+| Salem District Collectorate | 1 | :white_check_mark: ok | 1 | 0 | 1 notice(s) on Salem District portal |
 | Tata Consultancy Services | 1 | :x: blocked | 0 | 0 | fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed |
 | thanjavur.nic.in | 1 | :white_check_mark: ok | 1 | 0 | 1 notice(s) on Thanjavur District portal |
 | thoothukudi.nic.in | 1 | :white_check_mark: ok | 1 | 0 | 1 notice(s) on Thoothukudi District portal |
-| Tirunelveli District Collectorate | 1 | :white_check_mark: ok | 1 | 1 | 2 notice(s) on Tirunelveli District portal |
+| Tirunelveli District Collectorate | 1 | :white_check_mark: ok | 2 | 0 | 2 notice(s) on Tirunelveli District portal |
 | tiruppur.nic.in | 1 | :white_check_mark: ok | 1 | 0 | 1 notice(s) on Tiruppur District portal |
 | TN Employment & Training | 1 | :x: unreachable | 0 | 0 | fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed |
 | TN Employment Exchange | 1 | :x: unreachable | 0 | 0 | fetch failed for https://employment.tn.gov.in/: fetch failed |
@@ -45,9 +45,9 @@
 | vellore.nic.in | 1 | :white_check_mark: ok | 0 | 3 | 3 notice(s) on Vellore District portal |
 | Wipro | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
-| apna.co | 2 | :white_check_mark: ok | 63 | 47 | 151 job(s) from 9 category page(s) |
+| apna.co | 2 | :white_check_mark: ok | 71 | 42 | 173 job(s) from 10 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 0 | 10 | 20 job(s) from 4 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 0 | 20 | 40 job(s) from 5 search request(s) |
 | Naukri.com | 2 | :x: blocked | 0 | 0 | Naukri returned no job cards to a headless browser either |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,58 +57,52 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 107 |
-| Government documents verified | 42 |
+| :white_check_mark: Verified live | 110 |
+| Government documents verified | 39 |
 | Login required (kept, not published) | 0 |
 | Page did not look like a job (no_job_signal) | 14 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 25 |
-| Could not be reached | 4 |
+| Dead link (HTTP 4xx/5xx) | 23 |
+| Could not be reached | 3 |
 
-## New this run (15)
+## New this run (12)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Accountant/ Accounts Executive | Roveen Corporate Services | Puducherry | Accounting & Finance | yes | https://apna.co/job/bengaluru-bangalore-region/accountant-accounts-executive-152195000 |
-| Accountant | Translink Logistics | Chennai | Accounting & Finance | no (http_481) | https://apna.co/job/chennai-region/accountant-934405375 |
-| Account Executive (Accounting),DIGITAL MARKETING,HUMAN RESO… | Austra RCM Private Limited | Chennai | Accounting & Finance | no (http_481) | https://apna.co/job/chennai/account-executive-accounting-digital-marketing-hum-607779067 |
-| Collection Manager | Finagg Technologies Private Limited | Chennai | Other | no (http_481) | https://apna.co/job/chennai/collection-manager-898336323 |
-| Uber Bike Rider-Joining Bonus Upto 2500 | Uber | Chennai | Other | no (http_481) | https://apna.co/job/chennai/uber-bike-rider-joining-bonus-upto-2500-286357447 |
-| Team Leader | Kotak Life Insurance | Chennai | Other | no (http_481) | https://apna.co/job/chennai/team-leader-538185531 |
-| DevOps Engineer | BHS-Sonthofen GmbH | Tamil Nadu | Software | no (http_429) | https://in.linkedin.com/jobs/view/devops-engineer-at-bhs-sonthofen-gmbh-4482595382 |
-| Medical Coding Jobs for Biomedical Engineer and Biotechnolo… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-biomedical-engineer-and-biotechnology-engineer-at-achievers-spot-4463234784 |
-| Manager, Revenue Operations | PayPal | Chennai | Other | yes | https://paypal.wd1.myworkdayjobs.com/jobs/job/Chennai-Tamil-Nadu-India/Manager--Revenue-Operations_R0139184 |
-| Applications are invited from eligible candidates for the P… | Government of Tamil Nadu | Vellore | Government | yes | https://cdn.s3waas.gov.in/s31651cf0d2f737d7adeab84d339dbabd3/uploads/2026/12/17969720809594.pdf |
-| Recruitment Notification for Various Contractual Posts – Di… | Government of Tamil Nadu | Coimbatore | Government | yes | https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17968905386775.pdf |
-| Jeep Drivers Recruitment – Rural Development and Panchayat … | Government of Tamil Nadu | Coimbatore | Government | yes | https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17968102184199.pdf |
-| Applications invited for Child help line supervisor under t… | Government of Tamil Nadu | Madurai | Government | yes | https://cdn.s3waas.gov.in/s3f5f8590cd58a54e94377e6ae2eded4d9/uploads/2026/12/17967312823431.pdf |
-| Notification for filling vacant Village Panchayat Secretary… | Government of Tamil Nadu | Madurai | Government | yes | https://cdn.s3waas.gov.in/s3f5f8590cd58a54e94377e6ae2eded4d9/uploads/2026/12/17961244273100.pdf |
-| Village Panchayat Secretary Recruitment – Rural Development… | Government of Tamil Nadu | Coimbatore | Government | no (http_403) | https://www.tnrd.tn.gov.in/?utm_source=chatgpt.com |
+| Medical Coding Jobs for Bioinfomatics and Biochemistry Grad… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-and-biochemistry-graduates-at-achievers-spot-4463824652 |
+| Medical Coding jobs for Bioinfomatics,Biochemistry,Microbio… | Achievers Spot | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-biochemistry-microbiology-graduates-at-achievers-spot-4490277409 |
+| Senior Amazon Connect Developer (Python and Bedrock) | Miratech | Puducherry | Software | no (http_429) | https://in.linkedin.com/jobs/view/senior-amazon-connect-developer-python-and-bedrock-at-miratech-4493836757 |
+| Salesforce Developer | SuccessMetrics Corp | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/salesforce-developer-at-successmetrics-corp-4442574293 |
+| Senior Genesys Routing Developer with Amazon Connect | Miratech | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-genesys-routing-developer-with-amazon-connect-at-miratech-4493846289 |
+| Senior Salesforce Developer | SuccessMetrics Corp | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-salesforce-developer-at-successmetrics-corp-4442558941 |
+| Integrations Engineer | DrDoctor | Puducherry | Other | no (http_429) | https://in.linkedin.com/jobs/view/integrations-engineer-at-drdoctor-4444153802 |
+| WEB WORDPRESS ( JUNIOR FULLTIME) | HyperZ Digital | Puducherry | Other | yes | https://in.linkedin.com/jobs/view/web-wordpress-junior-fulltime-at-hyperz-digital-4461484242 |
+| WEB WORDPRESS (INTERN – FULLTIME) | HyperZ Digital | Puducherry | Other | yes | https://in.linkedin.com/jobs/view/web-wordpress-intern-%E2%80%93-fulltime-at-hyperz-digital-4461806167 |
+| SAP CPI Principal Architect | NTT DATA North America | Puducherry | Other | yes | https://in.linkedin.com/jobs/view/sap-cpi-principal-architect-at-ntt-data-north-america-4411617572 |
+| Content Capture Automation Junior Analyst | CUBE | Puducherry | Data & Analytics | yes | https://in.linkedin.com/jobs/view/content-capture-automation-junior-analyst-at-cube-4499073036 |
+| Salesforce Architect | SuccessMetrics Corp | Puducherry | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/salesforce-architect-at-successmetrics-corp-4442579072 |
 
-## Gone since last run (15)
+## Gone since last run (12)
 
-- Content Capture Automation Junior Analyst (CUBE)
-- Senior Genesys Routing Developer with Amazon Connect (Miratech)
-- Senior Amazon Connect Developer (Python and Bedrock) (Miratech)
-- Medical Coding jobs for Bioinfomatics,Biochemistry,Microbiology gradu… (Achievers Spot)
-- Web Developer (Digitalfactoryindia)
-- Medical Coding Jobs for Bioinfomatics and Biochemistry Graduates (Achievers Spot)
-- WEB WORDPRESS ( JUNIOR FULLTIME) (HyperZ Digital)
-- WEB WORDPRESS (INTERN – FULLTIME) (HyperZ Digital)
-- Integrations Engineer (DrDoctor)
-- Salesforce Architect (SuccessMetrics Corp)
-- Salesforce Developer (SuccessMetrics Corp)
-- Senior Salesforce Developer (SuccessMetrics Corp)
-- Senior Relationship Manager (Sbi Life Insurance Company Limited)
-- Applications are invited for the Position of Support Person under the… (Government of Tamil Nadu)
-- Handheld X-Ray Technician Recruitment Notification-09.12.2026 (Government of Tamil Nadu)
+- Manager, Revenue Operations (PayPal)
+- Medical Coding Jobs for Biomedical Engineer and Biotechnology Engineer (Achievers Spot)
+- Account Executive (Accounting),DIGITAL MARKETING,HUMAN RESOURCE (Austra RCM Private Limited)
+- Accountant (Translink Logistics)
+- Collection Manager (Finagg Technologies Private Limited)
+- Team Leader (Kotak Life Insurance)
+- Uber Bike Rider-Joining Bonus Upto 2500 (Uber)
+- Applications invited for Child help line supervisor under the Departm… (Government of Tamil Nadu)
+- Notification for filling up of Panchayat Secretary Post in Rural Deve… (Government of Tamil Nadu)
+- Notification for filling vacant Village Panchayat Secretary posts in … (Government of Tamil Nadu)
+- Post for which applications are invited: Assistant-cum-Data Entry Ope… (Government of Tamil Nadu)
+- DevOps Engineer (BHS-Sonthofen GmbH)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 75 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 88 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
