@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-13T20:11:38.430Z",
-  "finished_at": "2026-12-13T20:16:42.434Z",
-  "duration_seconds": 158,
-  "validate_seconds": 146,
+  "started_at": "2026-12-14T04:31:53.744Z",
+  "finished_at": "2026-12-14T04:36:12.572Z",
+  "duration_seconds": 155,
+  "validate_seconds": 104,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,18 +59,18 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 120,
+  "verified_jobs": 122,
   "new_jobs": 36,
   "removed_jobs": 36,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 120,
+    "live": 122,
     "loginRequired": 0,
-    "dead": 29,
-    "noSignal": 1,
+    "dead": 24,
+    "noSignal": 4,
     "redirected": 0,
-    "documents": 52,
+    "documents": 37,
     "unreachable": 0
   },
   "source_status": [
@@ -78,8 +78,8 @@
       "id": "astrazeneca.com",
       "label": "astrazeneca.com",
       "tier": 1,
-      "status": "unreachable",
-      "detail": "HTTP 429 for https://astrazeneca.wd3.myworkdayjobs.com/wday/cxs/astrazeneca/Careers/jobs"
+      "status": "ok",
+      "detail": "13 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -183,8 +183,8 @@
       "id": "kyndryl.com",
       "label": "kyndryl.com",
       "tier": 1,
-      "status": "unreachable",
-      "detail": "HTTP 429 for https://kyndryl.wd5.myworkdayjobs.com/wday/cxs/kyndryl/KyndrylProfessionalCareers/jobs"
+      "status": "no_listings",
+      "detail": "0 opening(s) in Tamil Nadu"
     },
     {
       "id": "madurai.nic.in",
@@ -197,8 +197,8 @@
       "id": "paypal.com",
       "label": "paypal.com",
       "tier": 1,
-      "status": "unreachable",
-      "detail": "HTTP 429 for https://paypal.wd1.myworkdayjobs.com/wday/cxs/paypal/jobs/jobs"
+      "status": "ok",
+      "detail": "3 opening(s) in Tamil Nadu"
     },
     {
       "id": "bosch.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "20 job(s) from 4 search request(s)"
+      "detail": "134 job(s) from 10 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -344,11 +344,11 @@
   "per_source": {
     "govt-tn": 68,
     "company-careers": 2,
-    "tech-ats": 33,
+    "tech-ats": 49,
     "naukri": 0,
     "apna": 151,
     "indeed": 0,
-    "linkedin": 20
+    "linkedin": 134
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -357,5 +357,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 63
+  "dropped_records": 127
 }
