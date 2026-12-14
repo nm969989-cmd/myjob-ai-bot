@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-14T04:31:53.744Z",
-  "finished_at": "2026-12-14T04:36:12.572Z",
-  "duration_seconds": 155,
-  "validate_seconds": 104,
+  "started_at": "2026-12-14T23:06:51.156Z",
+  "finished_at": "2026-12-14T23:11:12.846Z",
+  "duration_seconds": 156,
+  "validate_seconds": 105,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,16 +59,16 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 122,
-  "new_jobs": 36,
-  "removed_jobs": 36,
+  "verified_jobs": 121,
+  "new_jobs": 21,
+  "removed_jobs": 21,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 122,
+    "live": 121,
     "loginRequired": 0,
-    "dead": 24,
-    "noSignal": 4,
+    "dead": 26,
+    "noSignal": 3,
     "redirected": 0,
     "documents": 37,
     "unreachable": 0
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "13 opening(s) in Tamil Nadu"
+      "detail": "18 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -205,7 +205,7 @@
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "13 opening(s) in Tamil Nadu"
+      "detail": "14 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
@@ -233,7 +233,7 @@
       "label": "thoothukudi.nic.in",
       "tier": 1,
       "status": "ok",
-      "detail": "1 notice(s) on Thoothukudi District portal"
+      "detail": "2 notice(s) on Thoothukudi District portal"
     },
     {
       "id": "tirunelveli.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "151 job(s) from 9 category page(s)"
+      "detail": "172 job(s) from 10 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "134 job(s) from 10 search request(s)"
+      "detail": "157 job(s) from 11 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,20 +342,20 @@
     }
   ],
   "per_source": {
-    "govt-tn": 68,
+    "govt-tn": 69,
     "company-careers": 2,
-    "tech-ats": 49,
+    "tech-ats": 55,
     "naukri": 0,
-    "apna": 151,
+    "apna": 172,
     "indeed": 0,
-    "linkedin": 134
+    "linkedin": 157
   },
   "dead_domains": {
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 127
+  "dropped_records": 151
 }
