@@ -1,18 +1,18 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-15T10:57:23.460Z
-- **Finished:** 2026-12-15T11:01:46.326Z
-- **Duration:** 155 s
+- **Started:** 2026-12-16T01:27:02.386Z
+- **Finished:** 2026-12-16T01:31:24.911Z
+- **Duration:** 157 s
 - **Trigger:** GitHub Actions (schedule)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 123** (kept this run: 150, new: 32, gone since last run: 32)
+- **Live verified jobs: 129** (kept this run: 150, new: 26, gone since last run: 26)
 
 ## Results per source
 
 | Source | Tier | Status | Found | In this run | Note |
 | --- | --- | --- | --- | --- | --- |
 | astrazeneca.com | 1 | :white_check_mark: ok | 18 | 0 | 18 opening(s) in Tamil Nadu |
-| Avery Dennison | 1 | :white_check_mark: ok | 2 | 3 | 5 opening(s) in Tamil Nadu |
+| Avery Dennison | 1 | :white_check_mark: ok | 5 | 0 | 5 opening(s) in Tamil Nadu |
 | chennai.nic.in | 1 | :white_check_mark: ok | 1 | 0 | 1 notice(s) on Chennai District portal |
 | Cognizant | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Coimbatore District Collectorate | 1 | :white_check_mark: ok | 3 | 0 | 3 notice(s) on Coimbatore District portal |
@@ -28,8 +28,8 @@
 | karur.nic.in | 1 | :white_check_mark: ok | 1 | 0 | 2 notice(s) on Karur District portal |
 | kyndryl.com | 1 | :grey_question: no listings | 0 | 0 | 0 opening(s) in Tamil Nadu |
 | Madurai District Collectorate | 1 | :white_check_mark: ok | 2 | 0 | 2 notice(s) on Madurai District portal |
-| paypal.com | 1 | :white_check_mark: ok | 3 | 0 | 3 opening(s) in Tamil Nadu |
-| Robert Bosch India | 1 | :white_check_mark: ok | 0 | 19 | 19 opening(s) in Tamil Nadu |
+| paypal.com | 1 | :x: unreachable | 0 | 0 | HTTP 429 for https://paypal.wd1.myworkdayjobs.com/wday/cxs/paypal/jobs/jobs |
+| Robert Bosch India | 1 | :white_check_mark: ok | 0 | 22 | 22 opening(s) in Tamil Nadu |
 | Salem District Collectorate | 1 | :white_check_mark: ok | 1 | 0 | 1 notice(s) on Salem District portal |
 | Tata Consultancy Services | 1 | :x: blocked | 0 | 0 | fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed |
 | thanjavur.nic.in | 1 | :white_check_mark: ok | 1 | 0 | 1 notice(s) on Thanjavur District portal |
@@ -45,9 +45,9 @@
 | vellore.nic.in | 1 | :white_check_mark: ok | 2 | 1 | 3 notice(s) on Vellore District portal |
 | Wipro | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
-| apna.co | 2 | :white_check_mark: ok | 73 | 37 | 153 job(s) from 9 category page(s) |
+| apna.co | 2 | :white_check_mark: ok | 78 | 37 | 155 job(s) from 9 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 14 | 37 | 118 job(s) from 9 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 21 | 37 | 114 job(s) from 9 search request(s) |
 | Naukri.com | 2 | :x: blocked | 0 | 0 | Naukri returned no job cards to a headless browser either |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,80 +57,74 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 123 |
+| :white_check_mark: Verified live | 129 |
 | Government documents verified | 37 |
 | Login required (kept, not published) | 0 |
 | Page did not look like a job (no_job_signal) | 1 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 26 |
+| Dead link (HTTP 4xx/5xx) | 20 |
 | Could not be reached | 0 |
 
-## New this run (32)
+## New this run (26)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Full Stack Developer _DC_.NET + Angular_7 to 8 yrs | Robert Bosch India | Hosur | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167124319 |
-| AWS SaaS Dev_Java_6 to 9yrs_RA | Robert Bosch India | Hosur | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167124009 |
-| C++_Tech Lead_EBH | Robert Bosch India | Hosur | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167115248 |
-| Emb_C++_Linux_ Developer_EBH | Robert Bosch India | Hosur | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167114330 |
-| Devops - CI/CD Engineer | Robert Bosch India | Coimbatore | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167095498 |
-| Devops - CI/CD Engineer | Robert Bosch India | Coimbatore | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167095418 |
-| Application SW Developer (Model-based) for Steering Platform | Robert Bosch India | Coimbatore | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167088911 |
-| BMS Hardware Engineer (Analog) | Robert Bosch India | Coimbatore | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167088918 |
-| IN_RBIN_Deputy Manager / Assistant Manager - Supplier Quali… | Robert Bosch India | Chennai | Other | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167084664 |
-| Finance Consultant | Kotak Life Insurance | Chennai | Accounting & Finance | yes | https://apna.co/job/chennai-region/finance-consultant-711275722 |
-| Creative Design - Graphic Designer | eOrbitor Technologies | Chennai | Other | no (http_481) | https://apna.co/job/chennai-region/creative-design-graphic-designer-826778943 |
-| Accountant/ Accounts Executive | Corp Solutions | Chennai | Accounting & Finance | yes | https://apna.co/job/chennai-region/accountant-accounts-executive-525020648 |
-| Sales Manager | Venkateswara Automotive Private Li… | Chennai | Sales & Marketing | yes | https://apna.co/job/chennai-region/sales-manager-483716068 |
-| Junior Java Backend Developer | IZIVAR | Tiruvannamalai | Software | yes | https://in.linkedin.com/jobs/view/junior-java-backend-developer-at-izivar-4502640290 |
-| Junior Frontend Developer (React.js / Next.js) | IZIVAR | Tiruvannamalai | Software | yes | https://in.linkedin.com/jobs/view/junior-frontend-developer-react-js-next-js-at-izivar-4502631832 |
-| Medical Coding Jobs for Bioinfomatics and Biochemistry Grad… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-and-biochemistry-graduates-at-achievers-spot-4501445710 |
-| Medical Coding Jobs for Bioinfomatics and Biochemistry Grad… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-and-biochemistry-graduates-at-achievers-spot-4463824652 |
-| L4 – Team Lead – Software Developer – (THE BUILDER) | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l4-%E2%80%93-team-lead-%E2%80%93-software-developer-%E2%80%93-the-builder-at-wonder-worth-solutions-4479042010 |
-| L4 – Team Lead – Software Developer – (THE BUILDER) | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l4-%E2%80%93-team-lead-%E2%80%93-software-developer-%E2%80%93-the-builder-at-wonder-worth-solutions-4487285085 |
-| L1 – Junior Software Developer ( THE BUILDER ) | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-developer-the-builder-at-wonder-worth-solutions-4487276562 |
-| Salesforce Architect | SuccessMetrics Corp | Puducherry | Sales & Marketing | no (http_429) | https://in.linkedin.com/jobs/view/salesforce-architect-at-successmetrics-corp-4442579072 |
-| Assembly Process Executive / Assembly Technician | Rockwell Automation | Kanchipuram | Engineering & Manufacturing | no (http_429) | https://in.linkedin.com/jobs/view/assembly-process-executive-assembly-technician-at-rockwell-automation-4448853605 |
-| Junior QA Engineer (Manual & Automation Testing) | IZIVAR | Tiruvannamalai | Software | yes | https://in.linkedin.com/jobs/view/junior-qa-engineer-manual-automation-testing-at-izivar-4502643189 |
-| Vacncy for Anesthesiologist and Cardiac Care Technologist G… | Achievers Spot | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/vacncy-for-anesthesiologist-and-cardiac-care-technologist-grad-at-achievers-spot-4494780921 |
-| Graduate Engineering Trainee | TalentPro India | Kanchipuram | Other | no (http_429) | https://in.linkedin.com/jobs/view/graduate-engineering-trainee-at-talentpro-india-4499005007 |
-| Associate Trainee | Par Health | Kanchipuram | Other | yes | https://in.linkedin.com/jobs/view/associate-trainee-at-par-health-4500256168 |
-| Electrical Design Engineer 1 | Pepperl+Fuchs Group | Kanchipuram | Engineering & Manufacturing | yes | https://in.linkedin.com/jobs/view/electrical-design-engineer-1-at-pepperl%2Bfuchs-group-4498110283 |
-| FOS_Liabilities Team Member_Chennai Zone | IndBank Global Support Services Li… | Chennai | Other | yes | https://in.linkedin.com/jobs/view/fos-liabilities-team-member-chennai-zone-at-indbank-global-support-services-limited-4368683251 |
-| PYP English Facilitator | Lady Andal School | Tamil Nadu | Other | no (http_429) | https://in.linkedin.com/jobs/view/pyp-english-facilitator-at-lady-andal-school-4488678658 |
-| Digital Media Designer & Video Editor | XenAI Tech | Puducherry | Other | no (http_429) | https://in.linkedin.com/jobs/view/digital-media-designer-video-editor-at-xenai-tech-4448125246 |
+| Associate _ Project Management Associate | Robert Bosch India | Coimbatore | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167203388 |
+| EAD2-JD003 Drive Software Developer | Robert Bosch India | Hosur | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167187116 |
+| System test Engineer Electrification | Robert Bosch India | Coimbatore | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000167191448 |
+| Sales and Marketing Executive | Vriddhigather Campaigns India Priv… | Tamil Nadu | Sales & Marketing | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/sales-and-marketing-executive-413771805 |
+| Commercial Interior Tender Executive | DS Engineering | Tamil Nadu | Other | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/commercial-interior-tender-executive-536924101 |
+| Sales Team Lead | Keertana Finserv Private Limited | Vellore | Sales & Marketing | yes | https://apna.co/job/vellore/sales-team-lead-542724044 |
+| L1 – Junior Software Developer | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-developer-at-wonder-worth-solutions-4502662777 |
+| DevOps Engineer | BHS-Sonthofen GmbH | Vellore | Software | yes | https://in.linkedin.com/jobs/view/devops-engineer-at-bhs-sonthofen-gmbh-4482595382 |
+| Medical Coding Jobs for Biomedical Engineer and Biotechnolo… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-biomedical-engineer-and-biotechnology-engineer-at-achievers-spot-4463234784 |
+| THE BUILDER – Product Engineer | Wonder Worth Solutions | Vellore | Other | yes | https://in.linkedin.com/jobs/view/the-builder-%E2%80%93-product-engineer-at-wonder-worth-solutions-4487283167 |
+| Product Engineer | Wonder Worth Solutions | Vellore | Other | yes | https://in.linkedin.com/jobs/view/product-engineer-at-wonder-worth-solutions-4502676390 |
+| L4 – Team Lead – Software Developer | Wonder Worth Solutions | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/l4-%E2%80%93-team-lead-%E2%80%93-software-developer-at-wonder-worth-solutions-4502669611 |
+| Senior Software Engineer (.NET) | Expleo Group | Chennai | Software | yes | https://in.linkedin.com/jobs/view/senior-software-engineer-net-at-expleo-group-4497930647 |
+| Pytho Back-end Developer | Kavi India | Chennai | Software | yes | https://in.linkedin.com/jobs/view/pytho-back-end-developer-at-kavi-india-4495195672 |
+| .Net Senior Developer | NCR Voyix | Chennai | Software | yes | https://in.linkedin.com/jobs/view/net-senior-developer-at-ncr-voyix-4501957658 |
+| Python Backend Developer | Kavi India | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/python-backend-developer-at-kavi-india-4496696971 |
+| Sr. Software Engineer (Python) | BigThinkCode | Chennai | Software | yes | https://in.linkedin.com/jobs/view/sr-software-engineer-python-at-bigthinkcode-4339895870 |
+| Full Stack Developer-Angular | UST | Chennai | Software | yes | https://in.linkedin.com/jobs/view/full-stack-developer-angular-at-ust-4457234516 |
+| Software Development Engineer II, Amazon Now (Tez) | Amazon | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-development-engineer-ii-amazon-now-tez-at-amazon-4490760961 |
+| Jr. Programmer / Developer | Larsen & Toubro | Chennai | Software | yes | https://in.linkedin.com/jobs/view/jr-programmer-developer-at-larsen-toubro-4491147111 |
+| Fullstack Java With Angular-Software Engineer II | Deloitte | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/fullstack-java-with-angular-software-engineer-ii-at-deloitte-4424676269 |
+| Senior Software Engineer .Net Full Stack | NCR Voyix | Chennai | Software | yes | https://in.linkedin.com/jobs/view/senior-software-engineer-net-full-stack-at-ncr-voyix-4495804671 |
+| Opening for Lifescience and Paramedical Graduates | Achievers Spot | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/opening-for-lifescience-and-paramedical-graduates-at-achievers-spot-4485194980 |
+| PYP Music teacher | Lady Andal School | Tiruvannamalai | Teaching | yes | https://in.linkedin.com/jobs/view/pyp-music-teacher-at-lady-andal-school-4494996594 |
+| Sales And Marketing Specialist | DBA tech private limited | Tiruvannamalai | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/sales-and-marketing-specialist-4499366110 |
+| Manager | kgm gas agency | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/manager-4501495167 |
 
-_(showing the first 30 of 32)_
+## Gone since last run (26)
 
-## Gone since last run (32)
-
-- .Net Senior Developer (NCR Voyix)
-- Engineer - Software Asset Management (SAM) (AstraZeneca)
-- Senior Director, Cell Therapy Self-Healing Vein-to-Vein Program (AstraZeneca)
-- Senior Engineer - CMDB OT & Discovery (AstraZeneca)
-- Software Engineer - Back End (PayPal)
-- Full Stack Developer-Angular (UST)
-- Senior Software Engineer (.NET) (Expleo Group)
-- Software Development Engineer II, Amazon Now (Tez) (Amazon)
-- Sales Executive in Mysuru, Pune, Secunderabad, Hyderabad, Vellore, Sa… (WeMakeScholars)
-- Office Boy (Awign)
-- Jr. Programmer / Developer (Larsen & Toubro)
-- Pytho Back-end Developer (Kavi India)
-- Relationship Executive (The Muthoot Group)
-- Fullstack Java With Angular-Software Engineer II (Deloitte)
-- Python Backend Developer (Kavi India)
-- DevOps Engineer (BHS-Sonthofen GmbH)
-- Web Developer (Digitalfactoryindia)
-- Sales Executive - Prayaan Capital - Vellore (VIHU)
-- Medical Coding Analyst (Achievers Spot)
-- Sr. Software Engineer (Python) (BigThinkCode)
+- Junior Java Backend Developer (IZIVAR)
+- Tamil Video Editor (DownSouth Inventek)
+- Vacncy for Anesthesiologist and Cardiac Care Technologist Grad (Achievers Spot)
+- L4 – Team Lead – Software Developer – (THE BUILDER) (Wonder Worth Solutions)
+- L1 – Junior Machine Learner – THE ORACLE (Wonder Worth Solutions)
+- L1 – Junior Software Developer ( THE BUILDER ) (Wonder Worth Solutions)
+- THE BUILDER – Product Engineer (Wonder Worth Solutions)
+- Medical Coding Jobs for Bioinfomatics and Biochemistry Graduates (Achievers Spot)
+- SEO / SEM Developer (Fresher) (XenAI Tech)
+- Digital Media Designer & Video Editor (XenAI Tech)
+- FOS_Liabilities Team Member_Chennai Zone (IndBank Global Support Services Limited)
+- Business Development Executive (BDE) (Armor Ventures LLP)
+- Team Leader - Operations (Sourcecorp Solution Private Limited)
+- Telecollection (Techbrave Consultancy Services Private …)
+- Research Engineer (Data Scientist) (Larsen & Toubro)
+- Assembly Process Executive / Assembly Technician (Rockwell Automation)
+- Associate Trainee (Par Health)
+- Team Lead- Quality Assurance (Avery Dennison)
+- Graduate Engineering Trainee (TalentPro India)
+- Electrical Design Engineer 1 (Pepperl+Fuchs Group)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 131 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 143 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 

@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-15T10:57:23.460Z",
-  "finished_at": "2026-12-15T11:01:46.326Z",
-  "duration_seconds": 155,
-  "validate_seconds": 108,
+  "started_at": "2026-12-16T01:27:02.386Z",
+  "finished_at": "2026-12-16T01:31:24.911Z",
+  "duration_seconds": 157,
+  "validate_seconds": 106,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,15 +59,15 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 123,
-  "new_jobs": 32,
-  "removed_jobs": 32,
+  "verified_jobs": 129,
+  "new_jobs": 26,
+  "removed_jobs": 26,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 123,
+    "live": 129,
     "loginRequired": 0,
-    "dead": 26,
+    "dead": 20,
     "noSignal": 1,
     "redirected": 0,
     "documents": 37,
@@ -197,15 +197,15 @@
       "id": "paypal.com",
       "label": "paypal.com",
       "tier": 1,
-      "status": "ok",
-      "detail": "3 opening(s) in Tamil Nadu"
+      "status": "unreachable",
+      "detail": "HTTP 429 for https://paypal.wd1.myworkdayjobs.com/wday/cxs/paypal/jobs/jobs"
     },
     {
       "id": "bosch.in",
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "19 opening(s) in Tamil Nadu"
+      "detail": "22 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "153 job(s) from 9 category page(s)"
+      "detail": "155 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "118 job(s) from 9 search request(s)"
+      "detail": "114 job(s) from 9 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -346,9 +346,9 @@
     "company-careers": 2,
     "tech-ats": 60,
     "naukri": 0,
-    "apna": 153,
+    "apna": 155,
     "indeed": 0,
-    "linkedin": 118
+    "linkedin": 114
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -357,5 +357,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 131
+  "dropped_records": 143
 }
