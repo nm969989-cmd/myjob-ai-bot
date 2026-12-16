@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-16T06:43:53.153Z",
-  "finished_at": "2026-12-16T06:48:11.124Z",
-  "duration_seconds": 154,
-  "validate_seconds": 104,
+  "started_at": "2026-12-16T16:12:43.262Z",
+  "finished_at": "2026-12-16T16:17:04.050Z",
+  "duration_seconds": 159,
+  "validate_seconds": 102,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,15 +59,15 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 125,
-  "new_jobs": 20,
-  "removed_jobs": 20,
+  "verified_jobs": 124,
+  "new_jobs": 9,
+  "removed_jobs": 9,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 125,
+    "live": 124,
     "loginRequired": 0,
-    "dead": 24,
+    "dead": 25,
     "noSignal": 1,
     "redirected": 0,
     "documents": 37,
@@ -92,8 +92,8 @@
       "id": "chennai.nic.in",
       "label": "chennai.nic.in",
       "tier": 1,
-      "status": "ok",
-      "detail": "1 notice(s) on Chennai District portal"
+      "status": "no_listings",
+      "detail": "0 notice(s) on Chennai District portal"
     },
     {
       "id": "cognizant.com",
@@ -142,7 +142,7 @@
       "label": "Freshworks",
       "tier": 1,
       "status": "ok",
-      "detail": "15 opening(s) in Tamil Nadu"
+      "detail": "16 opening(s) in Tamil Nadu"
     },
     {
       "id": "hcltech.com",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "155 job(s) from 9 category page(s)"
+      "detail": "156 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "97 job(s) from 9 search request(s)"
+      "detail": "108 job(s) from 9 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,13 +342,13 @@
     }
   ],
   "per_source": {
-    "govt-tn": 67,
+    "govt-tn": 66,
     "company-careers": 2,
-    "tech-ats": 64,
+    "tech-ats": 65,
     "naukri": 0,
-    "apna": 155,
+    "apna": 156,
     "indeed": 0,
-    "linkedin": 97
+    "linkedin": 108
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -357,5 +357,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 133
+  "dropped_records": 139
 }
