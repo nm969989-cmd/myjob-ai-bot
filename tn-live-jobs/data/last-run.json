@@ -1,8 +1,8 @@
 {
   "status": "ok",
-  "started_at": "2026-12-17T11:51:21.330Z",
-  "finished_at": "2026-12-17T11:56:01.107Z",
-  "duration_seconds": 156,
+  "started_at": "2026-12-17T18:34:56.679Z",
+  "finished_at": "2026-12-17T18:39:38.692Z",
+  "duration_seconds": 158,
   "validate_seconds": 124,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
@@ -59,15 +59,15 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 124,
-  "new_jobs": 20,
-  "removed_jobs": 20,
+  "verified_jobs": 123,
+  "new_jobs": 13,
+  "removed_jobs": 13,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 124,
+    "live": 123,
     "loginRequired": 0,
-    "dead": 24,
+    "dead": 25,
     "noSignal": 2,
     "redirected": 0,
     "documents": 45,
@@ -198,7 +198,7 @@
       "label": "paypal.com",
       "tier": 1,
       "status": "ok",
-      "detail": "4 opening(s) in Tamil Nadu"
+      "detail": "5 opening(s) in Tamil Nadu"
     },
     {
       "id": "bosch.in",
@@ -212,7 +212,7 @@
       "label": "Salem District Collectorate",
       "tier": 1,
       "status": "ok",
-      "detail": "1 notice(s) on Salem District portal"
+      "detail": "2 notice(s) on Salem District portal"
     },
     {
       "id": "tcs.com",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "154 job(s) from 9 category page(s)"
+      "detail": "157 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "20 job(s) from 4 search request(s)"
+      "detail": "19 job(s) from 4 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,20 +342,20 @@
     }
   ],
   "per_source": {
-    "govt-tn": 65,
+    "govt-tn": 66,
     "company-careers": 2,
-    "tech-ats": 67,
+    "tech-ats": 68,
     "naukri": 0,
-    "apna": 154,
+    "apna": 157,
     "indeed": 0,
-    "linkedin": 20
+    "linkedin": 19
   },
   "dead_domains": {
-    "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
+    "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 98
+  "dropped_records": 102
 }
