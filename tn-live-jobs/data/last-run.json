@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-17T18:34:56.679Z",
-  "finished_at": "2026-12-17T18:39:38.692Z",
+  "started_at": "2026-12-18T11:31:44.082Z",
+  "finished_at": "2026-12-18T11:37:08.168Z",
   "duration_seconds": 158,
-  "validate_seconds": 124,
+  "validate_seconds": 166,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -60,18 +60,18 @@
   ],
   "scraped_records": 150,
   "verified_jobs": 123,
-  "new_jobs": 13,
-  "removed_jobs": 13,
+  "new_jobs": 33,
+  "removed_jobs": 33,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
     "live": 123,
     "loginRequired": 0,
-    "dead": 25,
-    "noSignal": 2,
+    "dead": 22,
+    "noSignal": 1,
     "redirected": 0,
-    "documents": 45,
-    "unreachable": 0
+    "documents": 33,
+    "unreachable": 4
   },
   "source_status": [
     {
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "18 opening(s) in Tamil Nadu"
+      "detail": "19 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -107,7 +107,7 @@
       "label": "Coimbatore District Collectorate",
       "tier": 1,
       "status": "ok",
-      "detail": "4 notice(s) on Coimbatore District portal"
+      "detail": "5 notice(s) on Coimbatore District portal"
     },
     {
       "id": "cuddalore.nic.in",
@@ -198,7 +198,7 @@
       "label": "paypal.com",
       "tier": 1,
       "status": "ok",
-      "detail": "5 opening(s) in Tamil Nadu"
+      "detail": "8 opening(s) in Tamil Nadu"
     },
     {
       "id": "bosch.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "19 job(s) from 4 search request(s)"
+      "detail": "131 job(s) from 12 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,13 +342,13 @@
     }
   ],
   "per_source": {
-    "govt-tn": 66,
+    "govt-tn": 67,
     "company-careers": 2,
-    "tech-ats": 68,
+    "tech-ats": 72,
     "naukri": 0,
     "apna": 157,
     "indeed": 0,
-    "linkedin": 19
+    "linkedin": 131
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -357,5 +357,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 102
+  "dropped_records": 162
 }
