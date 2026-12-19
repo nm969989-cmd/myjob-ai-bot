@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-18T18:16:55.713Z",
-  "finished_at": "2026-12-18T18:21:19.369Z",
-  "duration_seconds": 158,
-  "validate_seconds": 106,
+  "started_at": "2026-12-19T10:56:16.770Z",
+  "finished_at": "2026-12-19T11:00:49.924Z",
+  "duration_seconds": 157,
+  "validate_seconds": 116,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 128,
-  "new_jobs": 12,
-  "removed_jobs": 12,
+  "verified_jobs": 118,
+  "new_jobs": 45,
+  "removed_jobs": 45,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 128,
+    "live": 118,
     "loginRequired": 0,
-    "dead": 21,
+    "dead": 30,
     "noSignal": 1,
     "redirected": 0,
-    "documents": 37,
-    "unreachable": 0
+    "documents": 17,
+    "unreachable": 1
   },
   "source_status": [
     {
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "19 opening(s) in Tamil Nadu"
+      "detail": "15 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -190,8 +190,8 @@
       "id": "madurai.nic.in",
       "label": "Madurai District Collectorate",
       "tier": 1,
-      "status": "ok",
-      "detail": "2 notice(s) on Madurai District portal"
+      "status": "no_listings",
+      "detail": "0 notice(s) on Madurai District portal"
     },
     {
       "id": "paypal.com",
@@ -288,8 +288,8 @@
       "id": "tnpsc.gov.in",
       "label": "TNPSC - Notifications",
       "tier": 1,
-      "status": "ok",
-      "detail": "43 TNPSC notification(s)"
+      "status": "unreachable",
+      "detail": "fetch failed for https://www.tnpsc.gov.in/English/Notification.aspx: fetch failed"
     },
     {
       "id": "vellore.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "157 job(s) from 9 category page(s)"
+      "detail": "156 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "152 job(s) from 11 search request(s)"
+      "detail": "158 job(s) from 11 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,20 +342,21 @@
     }
   ],
   "per_source": {
-    "govt-tn": 67,
+    "govt-tn": 22,
     "company-careers": 2,
-    "tech-ats": 72,
+    "tech-ats": 68,
     "naukri": 0,
-    "apna": 157,
+    "apna": 156,
     "indeed": 0,
-    "linkedin": 152
+    "linkedin": 158
   },
   "dead_domains": {
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
+    "tnpsc.gov.in": "fetch failed for https://www.tnpsc.gov.in/English/Notification.aspx: fetch failed",
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 171
+  "dropped_records": 131
 }
