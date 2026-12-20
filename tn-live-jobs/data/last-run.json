@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-20T11:00:51.024Z",
-  "finished_at": "2026-12-20T11:05:21.683Z",
-  "duration_seconds": 156,
-  "validate_seconds": 115,
+  "started_at": "2026-12-20T17:53:48.063Z",
+  "finished_at": "2026-12-20T17:58:25.125Z",
+  "duration_seconds": 157,
+  "validate_seconds": 120,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,16 +59,16 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 118,
-  "new_jobs": 15,
-  "removed_jobs": 15,
+  "verified_jobs": 117,
+  "new_jobs": 17,
+  "removed_jobs": 17,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 118,
+    "live": 117,
     "loginRequired": 0,
-    "dead": 31,
-    "noSignal": 1,
+    "dead": 30,
+    "noSignal": 3,
     "redirected": 0,
     "documents": 16,
     "unreachable": 0
@@ -183,8 +183,8 @@
       "id": "kyndryl.com",
       "label": "kyndryl.com",
       "tier": 1,
-      "status": "no_listings",
-      "detail": "0 opening(s) in Tamil Nadu"
+      "status": "unreachable",
+      "detail": "HTTP 429 for https://kyndryl.wd5.myworkdayjobs.com/wday/cxs/kyndryl/KyndrylProfessionalCareers/jobs"
     },
     {
       "id": "madurai.nic.in",
@@ -205,7 +205,7 @@
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "24 opening(s) in Tamil Nadu"
+      "detail": "20 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "164 job(s) from 12 search request(s)"
+      "detail": "167 job(s) from 12 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -344,19 +344,19 @@
   "per_source": {
     "govt-tn": 21,
     "company-careers": 2,
-    "tech-ats": 66,
+    "tech-ats": 62,
     "naukri": 0,
     "apna": 157,
     "indeed": 0,
-    "linkedin": 164
+    "linkedin": 167
   },
   "dead_domains": {
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnpsc.gov.in": "fetch failed for https://www.tnpsc.gov.in/English/Notification.aspx: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 128
+  "dropped_records": 125
 }

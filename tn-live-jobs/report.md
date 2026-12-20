@@ -1,18 +1,18 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-20T11:00:51.024Z
-- **Finished:** 2026-12-20T11:05:21.683Z
-- **Duration:** 156 s
+- **Started:** 2026-12-20T17:53:48.063Z
+- **Finished:** 2026-12-20T17:58:25.125Z
+- **Duration:** 157 s
 - **Trigger:** GitHub Actions (schedule)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 118** (kept this run: 150, new: 15, gone since last run: 15)
+- **Live verified jobs: 117** (kept this run: 150, new: 17, gone since last run: 17)
 
 ## Results per source
 
 | Source | Tier | Status | Found | In this run | Note |
 | --- | --- | --- | --- | --- | --- |
-| astrazeneca.com | 1 | :white_check_mark: ok | 13 | 0 | 13 opening(s) in Tamil Nadu |
-| Avery Dennison | 1 | :white_check_mark: ok | 1 | 4 | 5 opening(s) in Tamil Nadu |
+| astrazeneca.com | 1 | :white_check_mark: ok | 10 | 3 | 13 opening(s) in Tamil Nadu |
+| Avery Dennison | 1 | :white_check_mark: ok | 0 | 5 | 5 opening(s) in Tamil Nadu |
 | chennai.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Chennai District portal |
 | Cognizant | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Coimbatore District Collectorate | 1 | :white_check_mark: ok | 0 | 5 | 5 notice(s) on Coimbatore District portal |
@@ -26,10 +26,10 @@
 | kanchipuram.nic.in | 1 | :x: unreachable | 0 | 0 | fetch failed for https://kanchipuram.nic.in/notice_category/recruitment/: fetch failed |
 | kanyakumari.nic.in | 1 | :x: unreachable | 0 | 0 | fetch failed for https://kanyakumari.nic.in/notice_category/recruitment/: fetch failed |
 | karur.nic.in | 1 | :white_check_mark: ok | 0 | 0 | 1 notice(s) on Karur District portal |
-| kyndryl.com | 1 | :grey_question: no listings | 0 | 0 | 0 opening(s) in Tamil Nadu |
+| kyndryl.com | 1 | :x: unreachable | 0 | 0 | HTTP 429 for https://kyndryl.wd5.myworkdayjobs.com/wday/cxs/kyndryl/KyndrylProfessionalCareers/jobs |
 | Madurai District Collectorate | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Madurai District portal |
 | paypal.com | 1 | :white_check_mark: ok | 8 | 0 | 8 opening(s) in Tamil Nadu |
-| Robert Bosch India | 1 | :white_check_mark: ok | 0 | 24 | 24 opening(s) in Tamil Nadu |
+| Robert Bosch India | 1 | :white_check_mark: ok | 0 | 20 | 20 opening(s) in Tamil Nadu |
 | Salem District Collectorate | 1 | :white_check_mark: ok | 0 | 2 | 2 notice(s) on Salem District portal |
 | Tata Consultancy Services | 1 | :x: blocked | 0 | 0 | fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed |
 | thanjavur.nic.in | 1 | :white_check_mark: ok | 0 | 1 | 1 notice(s) on Thanjavur District portal |
@@ -47,7 +47,7 @@
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
 | apna.co | 2 | :white_check_mark: ok | 70 | 43 | 157 job(s) from 9 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 36 | 43 | 164 job(s) from 12 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 37 | 43 | 167 job(s) from 12 search request(s) |
 | Naukri.com | 2 | :x: blocked | 0 | 0 | Naukri returned no job cards to a headless browser either |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,58 +57,62 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 118 |
+| :white_check_mark: Verified live | 117 |
 | Government documents verified | 16 |
 | Login required (kept, not published) | 0 |
-| Page did not look like a job (no_job_signal) | 1 |
+| Page did not look like a job (no_job_signal) | 3 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 31 |
+| Dead link (HTTP 4xx/5xx) | 30 |
 | Could not be reached | 0 |
 
-## New this run (15)
+## New this run (17)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Account Executive (Accounting) | The Banyan Hr Consults Chennai | Chennai | Accounting & Finance | yes | https://apna.co/job/chennai-region/account-executive-accounting-242998705 |
-| Financial Consultant | Hdfc Life Insurance Company Limited | Chennai | Other | yes | https://apna.co/job/chennai/financial-consultant-69287258 |
-| Uber Bike Rider-Joining Bonus Upto 2500 | Uber | Chennai | Other | yes | https://apna.co/job/chennai/uber-bike-rider-joining-bonus-upto-2500-286357447 |
-| Opening for Nutrition, Dietetics and Food Technology Grad | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/opening-for-nutrition-dietetics-and-food-technology-grad-at-achievers-spot-4501437723 |
-| Vacncy for Anesthesiologist and Cardiac Care Technologist G… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/vacncy-for-anesthesiologist-and-cardiac-care-technologist-grad-at-achievers-spot-4491806702 |
-| Medical Coding Analyst | Achievers Spot | Vellore | Data & Analytics | yes | https://in.linkedin.com/jobs/view/medical-coding-analyst-at-achievers-spot-4447636771 |
-| Sales Executive - Prayaan Capital - Vellore | VIHU | Vellore | Sales & Marketing | no (http_429) | https://in.linkedin.com/jobs/view/sales-executive-prayaan-capital-vellore-at-vihu-4462260023 |
-| L1 – Junior Software Tester | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-tester-at-wonder-worth-solutions-4503205365 |
-| Sales Executive in Mysuru, Pune, Secunderabad, Hyderabad, V… | WeMakeScholars | Vellore | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/sales-executive-in-mysuru-pune-secunderabad-hyderabad-vellore-salem-nagpur-nashik-bangalore-trichey-maharashta-chennai-coimbatore-madurai-mangalore-at-wemakescholars-4498935534 |
-| L1 – Junior Machine Learner | Wonder Worth Solutions | Vellore | Other | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-machine-learner-at-wonder-worth-solutions-4502665757 |
-| Fitness Trainer | Pulse Fitness Vellore | Vellore | Other | yes | https://in.linkedin.com/jobs/view/fitness-trainer-4498056111 |
-| Business Development Executive | Mini India Limited Liability Compa… | Vellore | Sales & Marketing | no (http_429) | https://in.linkedin.com/jobs/view/business-development-executive-4500119542 |
-| Sales Operations and Customer Support Specialist | Staunch HR Services Private Limited | Vellore | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/sales-operations-and-customer-support-specialist-at-staunch-hr-services-private-limited-4503946810 |
-| Pracownik zespołu monterskiego / Magazynier (k/m/n) | VKF Spork Heinz Renzel Sp. z o.o. | Vellore | Other | yes | https://in.linkedin.com/jobs/view/pracownik-zespo%C5%82u-monterskiego-magazynier-k-m-n-at-vkf-spork-heinz-renzel-sp-z-o-o-4434209560 |
-| Tamil Video Editor | DownSouth Inventek | Puducherry | Other | no (http_429) | https://in.linkedin.com/jobs/view/tamil-video-editor-at-downsouth-inventek-4499605013 |
+| Shift Supervisor(Female) | Avery Dennison | Coimbatore | Other | yes | https://jobs.smartrecruiters.com/AveryDennison/744000155236500 |
+| Team Leader - Operations | Sbi Life Insurance Company Limited | Chennai | Other | yes | https://apna.co/job/chennai-region/team-leader-operations-77325212 |
+| Team Leader - Operations | M2 Data Studio Private Limited | Chennai | Other | yes | https://apna.co/job/chennai-region/team-leader-operations-70601413 |
+| Medical Coding jobs for Bioinfomatics,Biochemistry,Microbio… | Achievers Spot | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-biochemistry-microbiology-graduates-at-achievers-spot-4490276428 |
+| Software Engineer, Fullstack | PayPal | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-engineer-fullstack-at-paypal-4503742451 |
+| Pytho Back-end Developer | Kavi India | Chennai | Software | yes | https://in.linkedin.com/jobs/view/pytho-back-end-developer-at-kavi-india-4495195672 |
+| .Net Senior Developer | NCR Voyix | Chennai | Software | yes | https://in.linkedin.com/jobs/view/net-senior-developer-at-ncr-voyix-4501957658 |
+| Python Backend Developer | Kavi India | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/python-backend-developer-at-kavi-india-4496696971 |
+| Sr. Software Engineer (Python) | BigThinkCode | Chennai | Software | yes | https://in.linkedin.com/jobs/view/sr-software-engineer-python-at-bigthinkcode-4339895870 |
+| Full Stack Developer-Angular | UST | Chennai | Software | yes | https://in.linkedin.com/jobs/view/full-stack-developer-angular-at-ust-4457234516 |
+| Software Development Engineer II, Amazon Now (Tez) | Amazon | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-development-engineer-ii-amazon-now-tez-at-amazon-4490760961 |
+| Jr. Programmer / Developer | Larsen & Toubro | Chennai | Software | yes | https://in.linkedin.com/jobs/view/jr-programmer-developer-at-larsen-toubro-4491147111 |
+| Fullstack Java With Angular-Software Engineer II | Deloitte | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/fullstack-java-with-angular-software-engineer-ii-at-deloitte-4424676269 |
+| Senior Software Engineer .Net Full Stack | NCR Voyix | Chennai | Software | yes | https://in.linkedin.com/jobs/view/senior-software-engineer-net-full-stack-at-ncr-voyix-4495804671 |
+| Associate Engineer - IT SIPAT | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Associate-Engineer---IT-SIPAT_R-266783-1 |
+| Specialist, Cell Therapy Vein-to-Vein Coordinator | AstraZeneca | Chennai | Other | no (http_429) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Specialist--Cell-Therapy-Vein-to-Vein-Coordinator_R-266792 |
+| Director, Hardware Asset Management | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/ETS---Change-Management---Infra-Lifecycle-Lead---Chennai---Guadalajara_R-264641-1 |
 
-## Gone since last run (15)
+## Gone since last run (17)
 
-- Senior Software Engineer .Net Full Stack (NCR Voyix)
-- Fullstack Java With Angular-Software Engineer II (Deloitte)
-- Software Engineer, Fullstack (PayPal)
-- .Net Senior Developer (NCR Voyix)
-- Full Stack Developer-Angular (UST)
-- Software Development Engineer II, Amazon Now (Tez) (Amazon)
-- Jr. Programmer / Developer (Larsen & Toubro)
-- Pytho Back-end Developer (Kavi India)
-- Medical Coding jobs for Bioinfomatics,Biochemistry,Microbiology gradu… (Achievers Spot)
-- Python Backend Developer (Kavi India)
-- Jobs for Bioinfomatics and Biochemistry Graduates For Medical Coding (Achievers Spot)
-- Sr. Software Engineer (Python) (BigThinkCode)
-- Maintenance Manager (Image Synergy Ekxplor Private Limited)
-- SALES OFFICER / SENIOR SALES OFFICER (Hdb Financial Services Limited)
-- Accountant (Circuit Compilers)
+- Front Office Executive (Heritage Agastyaa Private Limited)
+- Opening for Nutrition, Dietetics and Food Technology Grad (Achievers Spot)
+- Sales And Marketing Specialist (DBA tech private limited)
+- Tamil Video Editor (DownSouth Inventek)
+- PYP Music teacher (Lady Andal School)
+- Vacancy for Lifescience and Paramedical Graduates (Achievers Spot)
+- Opening for Lifescience and Paramedical Graduates (Achievers Spot)
+- Wanted Bioinfomatics and Biochemistry Graduates for Medical Coding Jo… (Achievers Spot)
+- Team Leader - Operations (M2 Data Studio Private Limited)
+- Finance Manager (Axis Max Life Insurance Company Limited)
+- Codebeamer Development and Tool Support (Robert Bosch India)
+- Codebeamer Development and Tool Support (Robert Bosch India)
+- QNX / Linux Expert (Robert Bosch India)
+- QNX / Linux Expert (Robert Bosch India)
+- English Teacher (SIR MUTHA SCHOOL)
+- Territory Sales Officer (Unilever)
+- PYP English Facilitator (Lady Andal School)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 128 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 125 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
