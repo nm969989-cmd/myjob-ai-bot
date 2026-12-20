@@ -1,17 +1,17 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-19T17:47:05.518Z
-- **Finished:** 2026-12-19T17:51:42.802Z
+- **Started:** 2026-12-20T11:00:51.024Z
+- **Finished:** 2026-12-20T11:05:21.683Z
 - **Duration:** 156 s
 - **Trigger:** GitHub Actions (schedule)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 121** (kept this run: 150, new: 9, gone since last run: 9)
+- **Live verified jobs: 118** (kept this run: 150, new: 15, gone since last run: 15)
 
 ## Results per source
 
 | Source | Tier | Status | Found | In this run | Note |
 | --- | --- | --- | --- | --- | --- |
-| astrazeneca.com | 1 | :white_check_mark: ok | 15 | 0 | 15 opening(s) in Tamil Nadu |
+| astrazeneca.com | 1 | :white_check_mark: ok | 13 | 0 | 13 opening(s) in Tamil Nadu |
 | Avery Dennison | 1 | :white_check_mark: ok | 1 | 4 | 5 opening(s) in Tamil Nadu |
 | chennai.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Chennai District portal |
 | Cognizant | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
@@ -45,9 +45,9 @@
 | vellore.nic.in | 1 | :white_check_mark: ok | 0 | 3 | 3 notice(s) on Vellore District portal |
 | Wipro | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
-| apna.co | 2 | :white_check_mark: ok | 73 | 43 | 157 job(s) from 9 category page(s) |
+| apna.co | 2 | :white_check_mark: ok | 70 | 43 | 157 job(s) from 9 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 38 | 43 | 168 job(s) from 12 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 36 | 43 | 164 job(s) from 12 search request(s) |
 | Naukri.com | 2 | :x: blocked | 0 | 0 | Naukri returned no job cards to a headless browser either |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,46 +57,58 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 121 |
+| :white_check_mark: Verified live | 118 |
 | Government documents verified | 16 |
 | Login required (kept, not published) | 0 |
 | Page did not look like a job (no_job_signal) | 1 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 28 |
+| Dead link (HTTP 4xx/5xx) | 31 |
 | Could not be reached | 0 |
 
-## New this run (9)
+## New this run (15)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Production Shift Supervisor(Female) | Avery Dennison | Coimbatore | Engineering & Manufacturing | yes | https://jobs.smartrecruiters.com/AveryDennison/744000155479329 |
-| Senior Accountant | ID Smart Cards Creations | Tamil Nadu | Accounting & Finance | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/senior-accountant-569438142 |
-| Medical Coding jobs for Bioinfomatics,Biochemistry,Microbio… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-biochemistry-microbiology-graduates-at-achievers-spot-4490276428 |
-| Salesforce Developer | SuccessMetrics Corp | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/salesforce-developer-at-successmetrics-corp-4442574293 |
-| Senior Salesforce Developer | SuccessMetrics Corp | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-salesforce-developer-at-successmetrics-corp-4442558941 |
-| WEB WORDPRESS ( JUNIOR FULLTIME) | HyperZ Digital | Puducherry | Other | no (http_429) | https://in.linkedin.com/jobs/view/web-wordpress-junior-fulltime-at-hyperz-digital-4461484242 |
-| WEB WORDPRESS (INTERN – FULLTIME) | HyperZ Digital | Puducherry | Other | yes | https://in.linkedin.com/jobs/view/web-wordpress-intern-%E2%80%93-fulltime-at-hyperz-digital-4461806167 |
-| Digital Media Designer & Video Editor | XenAI Tech | Puducherry | Other | no (http_429) | https://in.linkedin.com/jobs/view/digital-media-designer-video-editor-at-xenai-tech-4448125246 |
-| SEO / SEM Developer (Fresher) | XenAI Tech | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/seo-sem-developer-fresher-at-xenai-tech-4448127228 |
+| Account Executive (Accounting) | The Banyan Hr Consults Chennai | Chennai | Accounting & Finance | yes | https://apna.co/job/chennai-region/account-executive-accounting-242998705 |
+| Financial Consultant | Hdfc Life Insurance Company Limited | Chennai | Other | yes | https://apna.co/job/chennai/financial-consultant-69287258 |
+| Uber Bike Rider-Joining Bonus Upto 2500 | Uber | Chennai | Other | yes | https://apna.co/job/chennai/uber-bike-rider-joining-bonus-upto-2500-286357447 |
+| Opening for Nutrition, Dietetics and Food Technology Grad | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/opening-for-nutrition-dietetics-and-food-technology-grad-at-achievers-spot-4501437723 |
+| Vacncy for Anesthesiologist and Cardiac Care Technologist G… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/vacncy-for-anesthesiologist-and-cardiac-care-technologist-grad-at-achievers-spot-4491806702 |
+| Medical Coding Analyst | Achievers Spot | Vellore | Data & Analytics | yes | https://in.linkedin.com/jobs/view/medical-coding-analyst-at-achievers-spot-4447636771 |
+| Sales Executive - Prayaan Capital - Vellore | VIHU | Vellore | Sales & Marketing | no (http_429) | https://in.linkedin.com/jobs/view/sales-executive-prayaan-capital-vellore-at-vihu-4462260023 |
+| L1 – Junior Software Tester | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-tester-at-wonder-worth-solutions-4503205365 |
+| Sales Executive in Mysuru, Pune, Secunderabad, Hyderabad, V… | WeMakeScholars | Vellore | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/sales-executive-in-mysuru-pune-secunderabad-hyderabad-vellore-salem-nagpur-nashik-bangalore-trichey-maharashta-chennai-coimbatore-madurai-mangalore-at-wemakescholars-4498935534 |
+| L1 – Junior Machine Learner | Wonder Worth Solutions | Vellore | Other | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-machine-learner-at-wonder-worth-solutions-4502665757 |
+| Fitness Trainer | Pulse Fitness Vellore | Vellore | Other | yes | https://in.linkedin.com/jobs/view/fitness-trainer-4498056111 |
+| Business Development Executive | Mini India Limited Liability Compa… | Vellore | Sales & Marketing | no (http_429) | https://in.linkedin.com/jobs/view/business-development-executive-4500119542 |
+| Sales Operations and Customer Support Specialist | Staunch HR Services Private Limited | Vellore | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/sales-operations-and-customer-support-specialist-at-staunch-hr-services-private-limited-4503946810 |
+| Pracownik zespołu monterskiego / Magazynier (k/m/n) | VKF Spork Heinz Renzel Sp. z o.o. | Vellore | Other | yes | https://in.linkedin.com/jobs/view/pracownik-zespo%C5%82u-monterskiego-magazynier-k-m-n-at-vkf-spork-heinz-renzel-sp-z-o-o-4434209560 |
+| Tamil Video Editor | DownSouth Inventek | Puducherry | Other | no (http_429) | https://in.linkedin.com/jobs/view/tamil-video-editor-at-downsouth-inventek-4499605013 |
 
-## Gone since last run (9)
+## Gone since last run (15)
 
-- Engineering - Data Management (Eaton)
-- L1 – Junior Software Tester (Wonder Worth Solutions)
-- L1 – Junior Machine Learner (Wonder Worth Solutions)
-- Office Boy (Awign)
-- Vacncy for Anesthesiologist and Cardiac Care Technologist Grad (Achievers Spot)
-- Sales Executive - Prayaan Capital - Vellore (VIHU)
-- Medical Coding Analyst (Achievers Spot)
-- District Health Society-RBSK AYURVIDHYA-Recruitment-08.12.2026 (Government of Tamil Nadu)
-- Sign Language Interpreter (The Ameriican India Foundation Trust)
+- Senior Software Engineer .Net Full Stack (NCR Voyix)
+- Fullstack Java With Angular-Software Engineer II (Deloitte)
+- Software Engineer, Fullstack (PayPal)
+- .Net Senior Developer (NCR Voyix)
+- Full Stack Developer-Angular (UST)
+- Software Development Engineer II, Amazon Now (Tez) (Amazon)
+- Jr. Programmer / Developer (Larsen & Toubro)
+- Pytho Back-end Developer (Kavi India)
+- Medical Coding jobs for Bioinfomatics,Biochemistry,Microbiology gradu… (Achievers Spot)
+- Python Backend Developer (Kavi India)
+- Jobs for Bioinfomatics and Biochemistry Graduates For Medical Coding (Achievers Spot)
+- Sr. Software Engineer (Python) (BigThinkCode)
+- Maintenance Manager (Image Synergy Ekxplor Private Limited)
+- SALES OFFICER / SENIOR SALES OFFICER (Hdb Financial Services Limited)
+- Accountant (Circuit Compilers)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 135 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 128 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
