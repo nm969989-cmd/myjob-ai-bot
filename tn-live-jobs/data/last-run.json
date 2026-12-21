@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-21T13:24:43.952Z",
-  "finished_at": "2026-12-21T13:29:26.869Z",
-  "duration_seconds": 155,
-  "validate_seconds": 128,
+  "started_at": "2026-12-21T21:47:37.559Z",
+  "finished_at": "2026-12-21T21:52:17.002Z",
+  "duration_seconds": 157,
+  "validate_seconds": 122,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 111,
-  "new_jobs": 23,
-  "removed_jobs": 23,
+  "verified_jobs": 116,
+  "new_jobs": 11,
+  "removed_jobs": 11,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 111,
+    "live": 116,
     "loginRequired": 0,
-    "dead": 33,
+    "dead": 29,
     "noSignal": 5,
     "redirected": 0,
     "documents": 16,
-    "unreachable": 1
+    "unreachable": 0
   },
   "source_status": [
     {
@@ -198,7 +198,7 @@
       "label": "paypal.com",
       "tier": 1,
       "status": "ok",
-      "detail": "8 opening(s) in Tamil Nadu"
+      "detail": "9 opening(s) in Tamil Nadu"
     },
     {
       "id": "bosch.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "95 job(s) from 9 search request(s)"
+      "detail": "164 job(s) from 11 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -344,11 +344,11 @@
   "per_source": {
     "govt-tn": 18,
     "company-careers": 2,
-    "tech-ats": 60,
+    "tech-ats": 61,
     "naukri": 0,
     "apna": 162,
     "indeed": 0,
-    "linkedin": 95
+    "linkedin": 164
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 94
+  "dropped_records": 123
 }
