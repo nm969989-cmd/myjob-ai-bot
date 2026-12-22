@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-22T12:53:59.327Z",
-  "finished_at": "2026-12-22T12:58:40.940Z",
+  "started_at": "2026-12-22T19:59:28.050Z",
+  "finished_at": "2026-12-22T20:04:10.761Z",
   "duration_seconds": 156,
-  "validate_seconds": 125,
+  "validate_seconds": 127,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,16 +59,16 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 112,
-  "new_jobs": 16,
-  "removed_jobs": 16,
+  "verified_jobs": 110,
+  "new_jobs": 8,
+  "removed_jobs": 8,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 112,
+    "live": 110,
     "loginRequired": 0,
     "dead": 31,
-    "noSignal": 7,
+    "noSignal": 9,
     "redirected": 0,
     "documents": 16,
     "unreachable": 0
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "13 opening(s) in Tamil Nadu"
+      "detail": "14 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -198,7 +198,7 @@
       "label": "paypal.com",
       "tier": 1,
       "status": "ok",
-      "detail": "9 opening(s) in Tamil Nadu"
+      "detail": "10 opening(s) in Tamil Nadu"
     },
     {
       "id": "bosch.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "160 job(s) from 9 category page(s)"
+      "detail": "160 job(s) from 10 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "165 job(s) from 11 search request(s)"
+      "detail": "79 job(s) from 7 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -344,19 +344,19 @@
   "per_source": {
     "govt-tn": 17,
     "company-careers": 2,
-    "tech-ats": 59,
+    "tech-ats": 61,
     "naukri": 0,
     "apna": 160,
     "indeed": 0,
-    "linkedin": 165
+    "linkedin": 79
   },
   "dead_domains": {
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "tnpsc.gov.in": "fetch failed for https://www.tnpsc.gov.in/English/Notification.aspx: fetch failed",
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 121
+  "dropped_records": 84
 }
