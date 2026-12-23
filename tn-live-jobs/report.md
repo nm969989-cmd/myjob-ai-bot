@@ -1,22 +1,22 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-23T12:34:04.906Z
-- **Finished:** 2026-12-23T12:38:58.961Z
-- **Duration:** 157 s
+- **Started:** 2026-12-23T19:40:34.482Z
+- **Finished:** 2026-12-23T19:45:24.392Z
+- **Duration:** 159 s
 - **Trigger:** GitHub Actions (schedule)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 116** (kept this run: 150, new: 36, gone since last run: 36)
+- **Live verified jobs: 114** (kept this run: 150, new: 29, gone since last run: 29)
 
 ## Results per source
 
 | Source | Tier | Status | Found | In this run | Note |
 | --- | --- | --- | --- | --- | --- |
-| astrazeneca.com | 1 | :white_check_mark: ok | 8 | 6 | 14 opening(s) in Tamil Nadu |
+| astrazeneca.com | 1 | :white_check_mark: ok | 7 | 6 | 13 opening(s) in Tamil Nadu |
 | Avery Dennison | 1 | :white_check_mark: ok | 0 | 5 | 5 opening(s) in Tamil Nadu |
 | chennai.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Chennai District portal |
 | Cognizant | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Coimbatore District Collectorate | 1 | :white_check_mark: ok | 0 | 6 | 6 notice(s) on Coimbatore District portal |
-| cuddalore.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Cuddalore District portal |
+| cuddalore.nic.in | 1 | :white_check_mark: ok | 0 | 1 | 1 notice(s) on Cuddalore District portal |
 | dindigul.nic.in | 1 | :white_check_mark: ok | 0 | 2 | 2 notice(s) on Dindigul District portal |
 | erode.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Erode District portal |
 | Freshersworld | 1 | :grey_question: no listings | 0 | 0 | 0 job(s) from 12 listing page(s) |
@@ -45,9 +45,9 @@
 | vellore.nic.in | 1 | :white_check_mark: ok | 0 | 3 | 3 notice(s) on Vellore District portal |
 | Wipro | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
-| apna.co | 2 | :white_check_mark: ok | 81 | 43 | 157 job(s) from 12 category page(s) |
+| apna.co | 2 | :white_check_mark: ok | 70 | 42 | 155 job(s) from 9 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 27 | 42 | 149 job(s) from 12 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 28 | 42 | 151 job(s) from 11 search request(s) |
 | Naukri.com | 2 | :x: blocked | 0 | 0 | Naukri returned no job cards to a headless browser either |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,80 +57,77 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 116 |
-| Government documents verified | 19 |
+| :white_check_mark: Verified live | 114 |
+| Government documents verified | 20 |
 | Login required (kept, not published) | 0 |
 | Page did not look like a job (no_job_signal) | 6 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 28 |
+| Dead link (HTTP 4xx/5xx) | 30 |
 | Could not be reached | 0 |
 
-## New this run (36)
+## New this run (29)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Case Worker Recruitment – Child Helpline 1098, District Chi… | Government of Tamil Nadu | Coimbatore | Government | yes | https://cdn.s3waas.gov.in/s3d9fc5b73a8d78fad3d6dffe419384e70/uploads/2026/12/17980130542130.pdf |
-| Staff Nurse Recruitment –Tentative Provisional List of Sele… | Government of Tamil Nadu | Karur | Government | yes | https://cdn.s3waas.gov.in/s3bbf94b34eb32268ada57a3be5062fe7d/uploads/2026/12/17980267172447.pdf |
-| District Health Society – Thoothukudi District – NHM Vacant… | Government of Tamil Nadu | Thoothukudi | Government | yes | https://cdn.s3waas.gov.in/s3019d385eb67632a7e958e23f24bd07d7/uploads/2026/12/17980189248987.pdf |
-| Software Engineer_Full_Stack | Robert Bosch India | Coimbatore | Software | yes | https://jobs.smartrecruiters.com/BoschGroup/744000168678530 |
-| Telecaller | Cars Finserv | Chennai | Sales & Marketing | yes | https://apna.co/job/chennai-region/telecaller-972491273 |
-| Tele Collection - DRA Certified | CreditMantri | Chennai | Other | yes | https://apna.co/job/chennai-region/tele-collection-dra-certified-279939313 |
-| BPO Telecaller | I5 Housing And Properties Llp | Chennai | Sales & Marketing | yes | https://apna.co/job/chennai/bpo-telecaller-215913293 |
-| Team Manager | Aarthi Associates | Chennai | Other | yes | https://apna.co/job/chennai/team-manager-162726638 |
-| Business Development Manager (BDM) | Sbi Life Insurance Company Limited | Chennai | Sales & Marketing | yes | https://apna.co/job/chennai/business-development-manager-bdm-733637016 |
-| Interior Project Supervisor | Intech Infra Solutions Private Lim… | Chennai | Other | yes | https://apna.co/job/chennai/interior-project-supervisor-557388213 |
-| Senior HR Executive | Reliance Jio | Chennai | Other | yes | https://apna.co/job/chennai/senior-hr-executive-362466694 |
-| Senior Jewellery Accountant | Catapult Management Resources Priv… | Chennai | Accounting & Finance | yes | https://apna.co/job/chennai/senior-jewellery-accountant-287482437 |
-| Human Resource Manager | Greendazzle Corporate Services Pri… | Chennai | Other | no (http_481) | https://apna.co/job/chennai/human-resource-manager-177127237 |
-| Agency Development Manager | Edelweiss Tokio Life Insurance | Chennai | Other | no (http_481) | https://apna.co/job/chennai/agency-development-manager-695165306 |
-| Personal Loan Manager | Keel Info Solution Private Limited | Chennai | Other | no (http_481) | https://apna.co/job/chennai/personal-loan-manager-68414355 |
-| Sales and Marketing Executive | Krish Electro Technologies Private… | Chennai | Sales & Marketing | no (http_481) | https://apna.co/job/chennai/sales-and-marketing-executive-71420271 |
-| Premium Acquisition Manager | Lorven Technologies Private Limited | Chennai | Other | no (http_481) | https://apna.co/job/chennai/premium-acquisition-manager-366863808 |
-| Sales & Marketing Manager | King Foundation | Chennai | Sales & Marketing | no (http_481) | https://apna.co/job/chennai/sales-marketing-manager-649841418 |
-| Application Support Engineer | Royal Tools | Chennai | Software | no (http_481) | https://apna.co/job/chennai/application-support-engineer-620548207 |
-| Team Leader | SBI Payment Services Pvt. Ltd. | Chennai | Other | no (http_481) | https://apna.co/job/chennai/team-leader-697160544 |
-| Field Sales Executive - B2B | Axiom Infotech Private Limited | Chennai | Sales & Marketing | no (http_481) | https://apna.co/job/chennai/field-sales-executive-b2b-318490514 |
-| Medical Coding jobs for Bioinfomatics,Biochemistry,Microbio… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-biochemistry-microbiology-graduates-at-achievers-spot-4490263880 |
-| Senior Data Engineer | Miratech | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-data-engineer-at-miratech-4503503576 |
-| Wanted Bioinfomatics and Biochemistry Graduates for Medical… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/wanted-bioinfomatics-and-biochemistry-graduates-for-medical-coding-jobs-at-achievers-spot-4481655685 |
-| Jobs for Bioinfomatics and Biochemistry Graduates For Medic… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/jobs-for-bioinfomatics-and-biochemistry-graduates-for-medical-coding-at-achievers-spot-4485131879 |
-| Vacncy for Anesthesiologist and Cardiac Care Technologist G… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/vacncy-for-anesthesiologist-and-cardiac-care-technologist-grad-at-achievers-spot-4491806702 |
-| Battery Assembly / Production Technician/Service Technician | Xenovolt Engineering Solutions LLP | Tamil Nadu | Engineering & Manufacturing | no (http_429) | https://in.linkedin.com/jobs/view/battery-assembly-production-technician-service-technician-4502829631 |
-| Medical Coding Analyst | Achievers Spot | Vellore | Data & Analytics | no (http_429) | https://in.linkedin.com/jobs/view/medical-coding-analyst-at-achievers-spot-4447636771 |
-| Sales Executive - Prayaan Capital - Vellore | VIHU | Vellore | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/sales-executive-prayaan-capital-vellore-at-vihu-4462260023 |
-| L1 – Junior Software Tester | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-tester-at-wonder-worth-solutions-4503205365 |
+| Cuddalore District NHM – Medical Consultant (Y&N) temporary… | Government of Tamil Nadu | Cuddalore | Government | yes | https://cdn.s3waas.gov.in/s3a96b65a721e561e1e3de768ac819ffbb/uploads/2026/12/17980336869955.pdf |
+| Accounts Manager | Search Homes India Private Limited | Puducherry | Accounting & Finance | yes | https://apna.co/job/bengaluru-bangalore-region/accounts-manager-651584001 |
+| Bpo Team Manager | JBM Groups | Puducherry | Sales & Marketing | yes | https://apna.co/job/bengaluru-bangalore-region/bpo-team-manager-117156597 |
+| Accountant | LWI Electronics Inc | Puducherry | Accounting & Finance | yes | https://apna.co/job/bengaluru-bangalore-region/accountant-241901209 |
+| Account Manager | Karthika Consulting & Solutions | Puducherry | Other | yes | https://apna.co/job/bengaluru-bangalore-region/account-manager-672757528 |
+| ISO, Quality & Compliance Coordinator | Cornell India | Puducherry | Other | yes | https://apna.co/job/bengaluru-bangalore-region/iso-quality-compliance-coordinator-706275699 |
+| Lift/ Elevator Control Panel Electrician | Stag Home Elevators | Puducherry | Other | yes | https://apna.co/job/bengaluru-bangalore-region/lift-elevator-control-panel-electrician-230787188 |
+| Qality Lead | Vibrant Engineering Solutions | Tamil Nadu | Other | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/qality-lead-923841277 |
+| Senior Accountant | ID Smart Cards Creations | Tamil Nadu | Accounting & Finance | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/senior-accountant-569438142 |
+| Assistant Account Manager | Karthika Consulting & Solutions | Tamil Nadu | Other | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/assistant-account-manager-877448272 |
+| Accountant/ Accounts Executive | Supplement Zone | Tamil Nadu | Accounting & Finance | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/accountant-accounts-executive-248150389 |
+| B2B Sales Manager | Budli Internet | Tamil Nadu | Sales & Marketing | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/b2b-sales-manager-415753746 |
+| Sales and Marketing Executive | Vriddhigather Campaigns India Priv… | Tamil Nadu | Sales & Marketing | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/sales-and-marketing-executive-413771805 |
+| Sales & Marketing Executive | Incredible AM Private Limited | Puducherry | Sales & Marketing | yes | https://apna.co/job/bengaluru-bangalore-region/sales-marketing-executive-537568351 |
+| Business Development Executive (BDE)-India | FabConnect | Puducherry | Sales & Marketing | yes | https://apna.co/job/bengaluru-bangalore-region/business-development-executive-bde-india-206152181 |
+| CAD Designer | M/s BM Engineering | Puducherry | Other | yes | https://apna.co/job/bengaluru-bangalore-region/cad-designer-460560567 |
+| Sales Team Lead | Keertana Finserv Private Limited | Vellore | Sales & Marketing | yes | https://apna.co/job/vellore/sales-team-lead-542724044 |
+| Operations Executive | Keertana Finserv Private Limited | Vellore | Other | yes | https://apna.co/job/vellore/operations-executive-521131039 |
+| Software Engineer, Back End | PayPal | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-engineer-back-end-at-paypal-4505183387 |
+| Software Engineer, Fullstack | PayPal | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-engineer-fullstack-at-paypal-4503742451 |
+| Pytho Back-end Developer | Kavi India | Chennai | Software | yes | https://in.linkedin.com/jobs/view/pytho-back-end-developer-at-kavi-india-4495195672 |
+| Professional, Software Development Engineering(Java Full St… | Fiserv | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/professional-software-development-engineering-java-full-stack-developer-at-fiserv-4503674342 |
+| .Net Senior Developer | NCR Voyix | Chennai | Software | yes | https://in.linkedin.com/jobs/view/net-senior-developer-at-ncr-voyix-4501957658 |
+| Python Backend Developer | Kavi India | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/python-backend-developer-at-kavi-india-4496696971 |
+| Sr. Software Engineer (Python) | BigThinkCode | Chennai | Software | yes | https://in.linkedin.com/jobs/view/sr-software-engineer-python-at-bigthinkcode-4339895870 |
+| Full Stack Developer-Angular | UST | Chennai | Software | yes | https://in.linkedin.com/jobs/view/full-stack-developer-angular-at-ust-4457234516 |
+| Software Development Engineer II, Amazon Now (Tez) | Amazon | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/software-development-engineer-ii-amazon-now-tez-at-amazon-4490760961 |
+| Jr. Programmer / Developer | Larsen & Toubro | Chennai | Software | yes | https://in.linkedin.com/jobs/view/jr-programmer-developer-at-larsen-toubro-4491147111 |
+| Senior Director, Cell Therapy Self-Healing Vein-to-Vein Pro… | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Senior-Director--Cell-Therapy-Self-Healing-Vein-to-Vein-Program_R-266522 |
 
-_(showing the first 30 of 36)_
+## Gone since last run (29)
 
-## Gone since last run (36)
-
-- Software Engineer, Back End (PayPal)
-- Application Software Engineer 1 (Oracle)
-- Professional, Software Development Engineering(Java Full Stack Develo… (Fiserv)
-- Engineering - Data Management (Eaton)
-- Software Engineer, Fullstack (PayPal)
-- Front Office Executive (Heritage Agastyaa Private Limited)
-- Opening for Nutrition, Dietetics and Food Technology Grad (Achievers Spot)
-- .Net Senior Developer (NCR Voyix)
-- Senior Director, Cell Therapy Self-Healing Vein-to-Vein Program (AstraZeneca)
-- Full Stack Developer-Angular (UST)
-- Associate Engineer - PAS X (Manufacturing Execution System) (AstraZeneca)
-- Senior Specialist, Cell Therapy Vein-to-Vein Coordinator (AstraZeneca)
-- Software Development Engineer II, Amazon Now (Tez) (Amazon)
-- Pytho Back-end Developer (Kavi India)
-- Python Backend Developer (Kavi India)
-- Sr. Software Engineer (Python) (BigThinkCode)
-- Account Manager (Karthika Consulting & Solutions)
-- Accountant (LWI Electronics Inc)
-- Accountant (Thirumala Roofings And Structurals)
-- Accounts Manager (Search Homes India Private Limited)
+- Financial Officer in Hyderabad, Vellore, Salem, Nagpur, Nashik, Banga… (WeMakeScholars)
+- Medical Doctor (Maxgrow Consulting)
+- Sales Operations and Customer Support Specialist (Staunch HR Services Private Limited)
+- Specialist, Cell Therapy Vein-to-Vein Coordinator (AstraZeneca)
+- L1 – Junior Software Tester (Wonder Worth Solutions)
+- L1 – Junior Machine Learner (Wonder Worth Solutions)
+- Business Development Executive (Mini India Limited Liability Company)
+- Vacncy for Anesthesiologist and Cardiac Care Technologist Grad (Achievers Spot)
+- Sales Executive - Prayaan Capital - Vellore (VIHU)
+- Medical Coding Analyst (Achievers Spot)
+- BPO Telecaller (I5 Housing And Properties Llp)
+- Business Development Manager (BDM) (Sbi Life Insurance Company Limited)
+- Financial Consultant (Hdfc Life Insurance Company Limited)
+- Interior Project Supervisor (Intech Infra Solutions Private Limited)
+- Sales Engineer (Productivity Solutions Private Limited)
+- Sales Manager – Financial Services | Chennai (Trinity Skill Works)
+- Senior HR Executive (Reliance Jio)
+- Senior Jewellery Accountant (Catapult Management Resources Private L…)
+- Team Manager (Aarthi Associates)
+- Agency Development Manager (Edelweiss Tokio Life Insurance)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 125 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 114 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 

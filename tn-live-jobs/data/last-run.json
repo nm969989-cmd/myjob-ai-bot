@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-23T12:34:04.906Z",
-  "finished_at": "2026-12-23T12:38:58.961Z",
-  "duration_seconds": 157,
-  "validate_seconds": 137,
+  "started_at": "2026-12-23T19:40:34.482Z",
+  "finished_at": "2026-12-23T19:45:24.392Z",
+  "duration_seconds": 159,
+  "validate_seconds": 131,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,18 +59,18 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 116,
-  "new_jobs": 36,
-  "removed_jobs": 36,
+  "verified_jobs": 114,
+  "new_jobs": 29,
+  "removed_jobs": 29,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 116,
+    "live": 114,
     "loginRequired": 0,
-    "dead": 28,
+    "dead": 30,
     "noSignal": 6,
     "redirected": 0,
-    "documents": 19,
+    "documents": 20,
     "unreachable": 0
   },
   "source_status": [
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "14 opening(s) in Tamil Nadu"
+      "detail": "13 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -113,8 +113,8 @@
       "id": "cuddalore.nic.in",
       "label": "cuddalore.nic.in",
       "tier": 1,
-      "status": "no_listings",
-      "detail": "0 notice(s) on Cuddalore District portal"
+      "status": "ok",
+      "detail": "1 notice(s) on Cuddalore District portal"
     },
     {
       "id": "dindigul.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "157 job(s) from 12 category page(s)"
+      "detail": "155 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "149 job(s) from 12 search request(s)"
+      "detail": "151 job(s) from 11 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,21 +342,21 @@
     }
   ],
   "per_source": {
-    "govt-tn": 20,
+    "govt-tn": 21,
     "company-careers": 2,
-    "tech-ats": 60,
+    "tech-ats": 59,
     "naukri": 0,
-    "apna": 157,
+    "apna": 155,
     "indeed": 0,
-    "linkedin": 149
+    "linkedin": 151
   },
   "dead_domains": {
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnpsc.gov.in": "fetch failed for https://www.tnpsc.gov.in/English/Notification.aspx: fetch failed",
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 125
+  "dropped_records": 114
 }
