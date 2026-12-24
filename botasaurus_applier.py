@@ -367,6 +367,13 @@ def create_botasaurus_driver(headless: bool = None, profile_dir: str = None, pro
         remove_default_browser_check_argument=True,
     )
     _apply_webgl_stealth(driver)
+    # Load unpacked Turnstile screenX/screenY patcher into Chrome via browser CDP
+    # (applies to challenges.cloudflare.com iframes on all subsequent navigations).
+    try:
+        from turnstile_patch import load_for_botasaurus
+        load_for_botasaurus(driver)
+    except Exception:
+        pass
     # Keep human mode ON for the whole session: Botasaurus's docs explicitly note
     # that clicking Turnstile with raw (non-human-cursor) clicks triggers detection.
     try:
@@ -465,6 +472,10 @@ def _try_click_turnstile_widget(driver) -> None:
     """Fallback human-mode click on a visible Cloudflare Turnstile checkbox."""
     try:
         driver.enable_human_mode()
+    except Exception:
+        pass
+    try:
+        driver.run_cdp_command(cdp.page.bring_to_front())
     except Exception:
         pass
     try:
@@ -1144,6 +1155,10 @@ def _pw_wait_loop(page, job_url: str, timeout: int, t0: float, stop_event) -> di
         now = time.time()
         if now - last_click >= 7:
             try:
+                page.bring_to_front()
+            except Exception:
+                pass
+            try:
                 page.mouse.move(400, 300, steps=12)
             except Exception:
                 pass
@@ -1202,7 +1217,9 @@ def _patchright_worker(job_url: str, timeout: int = 45, proxy: str = None, stop_
                     _, proxy_pw = split_proxy_for_browser(proxy)
                     if proxy_pw:
                         launch_kwargs["proxy"] = proxy_pw
-                b = p.chromium.launch(**launch_kwargs)
+                import tempfile
+                _tmp_prof = tempfile.mkdtemp(prefix="patchright_cf_prof_")
+                ctx = None
                 try:
                     ctx_kwargs = {
                         "viewport": {"width": 1920, "height": 1080},
@@ -1219,7 +1236,16 @@ def _patchright_worker(job_url: str, timeout: int = 45, proxy: str = None, stop_
                             ctx_kwargs.update(fingerprint_playwright_kwargs(_fp))
                     except Exception:
                         pass
-                    ctx = b.new_context(**ctx_kwargs)
+                    # Persistent context is required so unpacked MV3 content scripts
+                    # (our Turnstile screenX/screenY patcher) run inside CF iframes.
+                    _pw_ctx_kwargs = dict(launch_kwargs)
+                    _pw_ctx_kwargs.update(ctx_kwargs)
+                    ctx = p.chromium.launch_persistent_context(_tmp_prof, **_pw_ctx_kwargs)
+                    try:
+                        from turnstile_patch import load_for_playwright_context
+                        load_for_playwright_context(ctx)
+                    except Exception:
+                        pass
                     page = ctx.new_page()
                     ua = page.evaluate("navigator.userAgent")
                     goto_ms = int(min(30000, max(5000, (timeout - 5) * 1000)))
@@ -1247,7 +1273,15 @@ def _patchright_worker(job_url: str, timeout: int = 45, proxy: str = None, stop_
                         ),
                     }
                 finally:
-                    b.close()
+                    if ctx is not None:
+                        try:
+                            ctx.close()
+                        except Exception:
+                            pass
+                    try:
+                        shutil.rmtree(_tmp_prof, ignore_errors=True)
+                    except Exception:
+                        pass
     except Exception as e:
         return {
             "success": False, "bypassed": False, "cookies": [], "user_agent": "",
@@ -2210,10 +2244,20 @@ class BotasaurusJobApplier:
         print("=" * 60)
 
         driver = None
+        nav_url = job_url
+        try:
+            from ats_url_resolver import resolve_ats_url, is_enabled as _ats_on
+            if _ats_on():
+                _resolved = resolve_ats_url(job_url)
+                if _resolved and _resolved != job_url:
+                    print(f"[Botasaurus] Resolved canonical ATS URL: {job_url[:80]} -> {_resolved[:80]}")
+                    nav_url = _resolved
+        except Exception:
+            nav_url = job_url
         try:
             driver = create_botasaurus_driver(headless=self.headless)
             steps += 1
-            nav = open_with_cloudflare_bypass(driver, job_url)
+            nav = open_with_cloudflare_bypass(driver, nav_url)
             steps += 1
 
             if nav["cloudflare_blocked"]:

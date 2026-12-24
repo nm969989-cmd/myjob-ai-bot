@@ -425,6 +425,10 @@ def detect_captcha(page, allow_v3: bool = False) -> Optional[Dict[str, Any]]:
 
 def click_recaptcha_checkbox(page) -> bool:
     """Click the reCAPTCHA v2 checkbox if it is visible. Returns True if clicked."""
+    try:
+        page.bring_to_front()
+    except Exception:
+        pass
     for sel in ("iframe[title='reCAPTCHA']", "iframe[src*='/recaptcha/'][src*='anchor']"):
         try:
             frame = page.frame_locator(sel)

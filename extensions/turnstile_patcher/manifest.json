@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Turnstile Mouse Coordinate Fix",
+  "version": "1.0.0",
+  "description": "Fixes CDP MouseEvent screenX/screenY offsets inside Cloudflare Turnstile iframes so synthetic clicks do not report screenX == clientX.",
+  "content_scripts": [
+    {
+      "js": ["script.js"],
+      "matches": [
+        "https://challenges.cloudflare.com/*",
+        "http://challenges.cloudflare.com/*"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "world": "MAIN"
+    }
+  ]
+}

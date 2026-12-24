@@ -1933,12 +1933,24 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False)
     returns) is recorded in the retry queue exactly once.
     """
     global playwright_active
+    apply_url = job_url
+    if os.getenv("ATS_URL_RESOLVE", "1").strip().lower() not in ("0", "false", "no"):
+        try:
+            from ats_url_resolver import resolve_ats_url
+            _resolved = resolve_ats_url(job_url)
+            if _resolved and _resolved != job_url:
+                print(f"[ATS Resolver] Canonical ATS URL: {job_url[:90]} -> {_resolved[:90]}")
+                apply_url = _resolved
+        except Exception as _ats_err:
+            print(f"[ATS Resolver] Resolution skipped ({str(_ats_err)[:100]}); using original URL.")
     try:
         ok = bool(_run_playwright_apply_impl(
-            job_url, job_description, prefer_paid_captcha=prefer_paid_captcha
+            apply_url, job_description, prefer_paid_captcha=prefer_paid_captcha
         ))
         if ok:
             retry_fallback.clear_retry(job_url)
+            if apply_url != job_url:
+                retry_fallback.clear_retry(apply_url)
         elif retry_fallback.needs_retry_enqueue(job_url):
             real_jd = job_description if job_description and len(str(job_description)) > 80 else ""
             retry_fallback.enqueue_retry(
@@ -2002,6 +2014,11 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                 viewport={"width": 1280, "height": 800}
             )
             context = p.chromium.launch_persistent_context(user_data_dir=user_data_dir, **launch_kwargs)
+            try:
+                from turnstile_patch import load_for_playwright_context
+                load_for_playwright_context(context)
+            except Exception:
+                pass
         else:
             # Select proxy BEFORE launching Chrome and health-check it first.
             # Supports comma/space-separated PLAYWRIGHT_PROXY lists safely.
@@ -2108,6 +2125,11 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
             # persistent_context IS the context — no need to call new_context() again
             # The persistent profile keeps Workday/Google logins between runs!
             context = browser  # browser here is actually the persistent_context
+            try:
+                from turnstile_patch import load_for_playwright_context
+                load_for_playwright_context(context)
+            except Exception:
+                pass
             print(f"[Browser] Using persistent Chrome profile at: {user_data_dir}")
 
         # FEATURE 1: PLAYWRIGHT BANDWIDTH & TRACKER BLOCKER 🏎️
@@ -2435,6 +2457,11 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                                             pass
                                         os.makedirs(user_data_dir, exist_ok=True)
                                         context = p.chromium.launch_persistent_context(user_data_dir, **launch_kwargs)
+                                        try:
+                                            from turnstile_patch import load_for_playwright_context
+                                            load_for_playwright_context(context)
+                                        except Exception:
+                                            pass
                                         print(f"[Bridge] Relaunched persistent context on aligned profile: {user_data_dir}")
                                         browser = context
                                         active_proxy_url = bridge_proxy
