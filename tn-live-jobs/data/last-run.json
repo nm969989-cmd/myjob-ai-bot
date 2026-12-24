@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-23T19:40:34.482Z",
-  "finished_at": "2026-12-23T19:45:24.392Z",
+  "started_at": "2026-12-24T12:42:44.605Z",
+  "finished_at": "2026-12-24T12:47:24.975Z",
   "duration_seconds": 159,
-  "validate_seconds": 131,
+  "validate_seconds": 121,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,18 +59,18 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 114,
-  "new_jobs": 29,
-  "removed_jobs": 29,
+  "verified_jobs": 112,
+  "new_jobs": 12,
+  "removed_jobs": 12,
   "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 114,
+    "live": 112,
     "loginRequired": 0,
-    "dead": 30,
+    "dead": 32,
     "noSignal": 6,
     "redirected": 0,
-    "documents": 20,
+    "documents": 19,
     "unreachable": 0
   },
   "source_status": [
@@ -120,8 +120,8 @@
       "id": "dindigul.nic.in",
       "label": "dindigul.nic.in",
       "tier": 1,
-      "status": "ok",
-      "detail": "2 notice(s) on Dindigul District portal"
+      "status": "no_listings",
+      "detail": "0 notice(s) on Dindigul District portal"
     },
     {
       "id": "erode.nic.in",
@@ -198,14 +198,14 @@
       "label": "paypal.com",
       "tier": 1,
       "status": "ok",
-      "detail": "9 opening(s) in Tamil Nadu"
+      "detail": "10 opening(s) in Tamil Nadu"
     },
     {
       "id": "bosch.in",
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "17 opening(s) in Tamil Nadu"
+      "detail": "16 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "155 job(s) from 9 category page(s)"
+      "detail": "153 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "151 job(s) from 11 search request(s)"
+      "detail": "168 job(s) from 12 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,13 +342,13 @@
     }
   ],
   "per_source": {
-    "govt-tn": 21,
+    "govt-tn": 19,
     "company-careers": 2,
     "tech-ats": 59,
     "naukri": 0,
-    "apna": 155,
+    "apna": 153,
     "indeed": 0,
-    "linkedin": 151
+    "linkedin": 168
   },
   "dead_domains": {
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 114
+  "dropped_records": 121
 }
