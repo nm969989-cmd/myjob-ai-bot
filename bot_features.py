@@ -177,22 +177,98 @@ def generate_interview_prep(job_url, job_description, gemini_client, groq_client
         return f"Could not generate prep: {e}"
 
 # Feature 1: Cold Email
-def send_cold_email_if_found(job_description, profile, resume_path, bot_email, bot_password, gemini_client, groq_client=None):
-    # Try to extract an email from JD
-    emails = re.findall(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+', job_description)
-    if not emails:
-        return False, "No HR email found in JD."
-    
-    target_email = emails[0]
-    
+_EMAIL_BAD_LOCAL_PARTS = (
+    "noreply", "no-reply", "no_reply", "donotreply", "do-not-reply", "do_not_reply",
+    "mailer-daemon", "postmaster", "privacy", "legal", "support", "helpdesk",
+    "security", "abuse", "dmca", "copyright", "unsubscribe", "bounce",
+)
+_EMAIL_BAD_DOMAINS = {
+    "example.com", "example.org", "example.net", "domain.com", "email.com",
+    "yourdomain.com", "test.com", "emailaddress.com", "sentry.io", "sentry-next.wixpress.com",
+    "wixpress.com", "mail.ru", "localhost",
+}
+
+
+def extract_best_recipient_email(job_description, profile=None, company="", sender_email=""):
+    """
+    Pick the best recruiter/HR email from JD text instead of blindly using emails[0].
+
+    Filters out noreply / privacy / legal / support / placeholder / self addresses.
+    Scores remaining candidates: employer-domain match (+6), personal first.last
+    (+3), HR aliases careers/jobs/hr/recruiting (+2), info/contact (+1).
+    Returns (email_or_None, reason_or_selected_detail).
+    """
+    profile = profile or {}
+    text = job_description or ""
+    candidates = re.findall(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}", text)
+    seen = set()
+    own = {str(sender_email or "").strip().lower(), str(profile.get("email") or "").strip().lower()}
+    company_tokens = [t for t in re.findall(r"[a-z0-9]{4,}", (company or "").lower())
+                      if t not in ("company", "private", "limited", "technologies", "solutions", "careers", "jobs")]
+
+    scored = []
+    filtered_reasons = []
+    for raw in candidates:
+        em = raw.strip().strip(".,;:)").lower()
+        if em in seen:
+            continue
+        seen.add(em)
+        local, _, domain = em.partition("@")
+        if em in own:
+            filtered_reasons.append(f"self:{em}")
+            continue
+        if domain in _EMAIL_BAD_DOMAINS or any(local.startswith(p) or local == p for p in _EMAIL_BAD_LOCAL_PARTS):
+            filtered_reasons.append(f"filtered:{em}")
+            continue
+        if re.search(r"\.(png|jpg|jpeg|gif|svg|webp)$", domain):
+            filtered_reasons.append(f"asset:{em}")
+            continue
+
+        score = 0
+        if any(tok in domain for tok in company_tokens):
+            score += 6
+        if re.match(r"^[a-z]+\.[a-z]+$", local):
+            score += 3
+        if any(k in local for k in ("career", "jobs", "hr", "recruit", "talent", "hiring")):
+            score += 2
+        elif any(k in local for k in ("info", "contact", "hello", "admin")):
+            score += 1
+        scored.append((score, em))
+
+    if not scored:
+        if filtered_reasons:
+            return None, f"No suitable HR email in JD (filtered {len(filtered_reasons)} bad/self address(es))"
+        return None, "No HR email found in JD."
+
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return scored[0][1], f"Selected {scored[0][1]}"
+
+
+def send_cold_email_if_found(job_description, profile, resume_path, bot_email, bot_password, gemini_client, groq_client=None,
+                             company="", reason_context="", recipient_email=None):
+    if recipient_email:
+        target_email = recipient_email.strip().lower()
+        if any(bad in target_email.split("@")[0] for bad in _EMAIL_BAD_LOCAL_PARTS):
+            return False, f"Refusing to email non-HR address {target_email}"
+    else:
+        target_email, detail = extract_best_recipient_email(
+            job_description, profile=profile, company=company, sender_email=bot_email
+        )
+        if not target_email:
+            return False, detail
+
     if not bot_email or not bot_password:
         return False, "Bot email credentials missing."
-        
+
+    context_line = (
+        f"\n    Important context: {reason_context}\n"
+        if reason_context else ""
+    )
     prompt = f"""
     Write a short, professional cold email to a recruiter submitting a resume for this job.
     JD: {job_description[:2000]}
     Candidate: {profile.get('full_name')}
-    
+    {context_line}
     Reply ONLY in JSON:
     {{
       "subject": "Subject Line",
@@ -223,19 +299,24 @@ def send_cold_email_if_found(job_description, profile, resume_path, bot_email, b
         if not text:
             return False, "Both AI models failed to draft cold email."
             
-        if text.startswith("```"): text = re.sub(r"^```(?:json)?\n", "", text)
-        data = json.loads(text.replace("```",""))
-        
+        cleaned = re.sub(r"```(?:json)?", "", text).replace("```", "").strip()
+        if "{" in cleaned and "}" in cleaned:
+            cleaned = cleaned[cleaned.find("{"): cleaned.rfind("}") + 1]
+        data = json.loads(cleaned)
+
         msg = EmailMessage()
         msg['Subject'] = data['subject']
         msg['From'] = bot_email
         msg['To'] = target_email
         msg.set_content(data['body'])
-        
+
         if resume_path and os.path.exists(resume_path):
             with open(resume_path, 'rb') as f:
                 pdf_data = f.read()
-            msg.add_attachment(pdf_data, maintype='application', subtype='pdf', filename='Resume.pdf')
+            attach_name = os.path.basename(str(resume_path)) or "Resume.pdf"
+            if not attach_name.lower().endswith(".pdf"):
+                attach_name += ".pdf"
+            msg.add_attachment(pdf_data, maintype='application', subtype='pdf', filename=attach_name)
             
         with smtplib.SMTP_SSL('smtp.gmail.com', 465) as smtp:
             smtp.login(bot_email, bot_password)

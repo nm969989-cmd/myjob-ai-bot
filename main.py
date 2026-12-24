@@ -30,7 +30,11 @@ load_dotenv(override=False)
 # --- CUSTOM LOG CAPTURE (Bypass HuggingFace Log Glitch) ---
 import sys
 from bot_features import generate_dynamic_cover_letter, generate_interview_prep, send_cold_email_if_found, check_for_interviews, sync_to_notion, wait_for_otp
-from enterprise_adapters import execute_workday_adapter, execute_lever_adapter, execute_greenhouse_adapter, execute_smartrecruiters_adapter
+from enterprise_adapters import (
+    execute_workday_adapter, execute_lever_adapter, execute_greenhouse_adapter,
+    execute_smartrecruiters_adapter, normalize_adapter_result,
+)
+import retry_fallback
 from instahyre_engine import run_instahyre_mass_apply
 from job_discovery import (priority_city, send_walkin_cards, walkin_keyboard, source_lines,
                            get_card, schedule_reminder, list_reminders, cancel_reminders,
@@ -475,6 +479,29 @@ Reply in this format:
         except Exception as tg_err:
             print(f"[AutoBugFixer] Telegram send failed: {tg_err}")
 
+def _handle_worker_exception(job_link, exc):
+    """Exception policy for the queue worker — isolated for unit testing."""
+    err_msg = str(exc)
+    if "GEMINI_RATE_LIMIT" in err_msg:
+        # Never call Gemini auto_bug_fixer when Gemini is rate-limited.
+        retry_fallback.set_global_cooldown(900)
+        retry_fallback.enqueue_retry(job_link, reason="gemini_rate_limit", delay_seconds=900)
+        print(f"[Queue Worker] Gemini rate limit — 15 min cooldown, job queued for retry.")
+        try:
+            _chat = load_chat_id()
+            if bot and _chat:
+                bot.send_message(_chat, "⏳ *API Cooldown Activated*\n\n_Gemini speed limit hit. Pausing retries for 15 minutes and keeping the job queued._", parse_mode=None)
+        except Exception:
+            pass
+        return "rate_limit_queued"
+    retry_fallback.enqueue_retry(job_link, reason=f"worker_exception: {err_msg[:120]}")
+    try:
+        auto_bug_fixer(exc, context=f"Auto-apply for: {job_link}")
+    except Exception:
+        pass
+    return "exception_queued"
+
+
 def application_worker():
     while True:
         job_link = application_queue.get()
@@ -482,18 +509,51 @@ def application_worker():
             break
         try:
             print(f"[Queue Worker] Processing job: {job_link}")
-            run_playwright_apply(job_link)
+            ok = run_playwright_apply(job_link)
+            if not ok:
+                print(f"[Queue Worker] Unsubmitted result for {job_link[:80]} — retry queue handles follow-up.")
         except Exception as e:
-            print(f"[Queue Worker] Error: {e}")
-            # Auto Bug Fixer: Feed error to Gemini and alert user in Telegram
-            try:
-                auto_bug_fixer(e, context=f"Auto-apply for: {job_link}")
-            except Exception:
-                pass
+            print(f"[Queue Worker] Error: {str(e)[:120]}")
+            _handle_worker_exception(job_link, e)
         finally:
             application_queue.task_done()
 
+
+def _notify_retry_rate_limit(job_url):
+    print(f"[Retry] Gemini rate limit while retrying {job_url[:70]} — pausing retries for 15 min (scraping continues).")
+    try:
+        _chat = load_chat_id()
+        if bot and _chat:
+            bot.send_message(_chat, "⏳ *API Cooldown Activated*\n\n_Rate limit hit during retry. Retries paused for 15 min — job queue and job scraping continue normally._", parse_mode=None)
+    except Exception:
+        pass
+
+
+def retry_worker_loop():
+    """
+    Dedicated retry scheduler — independent of Telegram channel scraping,
+    pause flags, or night hours (each entry has its own backoff timestamp).
+    """
+    initial_delay = int(os.getenv("RETRY_WORKER_INITIAL_DELAY", "45"))
+    time.sleep(max(0, initial_delay))
+    while True:
+        try:
+            if retry_fallback.env_flag("AUTO_RETRY_ENABLED", True):
+                retry_fallback.process_retry_queue(
+                    run_playwright_apply,
+                    log_fn=log_job,
+                    on_rate_limit=_notify_retry_rate_limit,
+                    is_busy=lambda: bool(playwright_active),
+                    max_per_cycle=3,
+                )
+        except Exception as re_err:
+            print(f"[Retry Worker] Loop error (non-fatal): {str(re_err)[:120]}")
+        time.sleep(int(os.getenv("RETRY_WORKER_POLL_SECONDS", "60")))
+
+
 threading.Thread(target=application_worker, daemon=True).start()
+if retry_fallback.env_flag("RETRY_WORKER_AUTOSTART", True):
+    threading.Thread(target=retry_worker_loop, daemon=True).start()
 
 def safe_load_json(filepath, default_val=None):
     if default_val is None:
@@ -1866,16 +1926,33 @@ def _pw_page_blocked_state(page):
     return (bool(akamai or neterr or cf), bool(akamai), bool(neterr), text, title)
 
 
-def run_playwright_apply(job_url, job_description=""):
-    """Public wrapper that guarantees `playwright_active` is reset even if setup fails."""
+def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False):
+    """
+    Public wrapper that guarantees `playwright_active` resets and that EVERY
+    unsubmitted outcome (including early Cloudflare/Akamai/network/AI-mapping
+    returns) is recorded in the retry queue exactly once.
+    """
     global playwright_active
     try:
-        return _run_playwright_apply_impl(job_url, job_description)
+        ok = bool(_run_playwright_apply_impl(
+            job_url, job_description, prefer_paid_captcha=prefer_paid_captcha
+        ))
+        if ok:
+            retry_fallback.clear_retry(job_url)
+        elif retry_fallback.needs_retry_enqueue(job_url):
+            real_jd = job_description if job_description and len(str(job_description)) > 80 else ""
+            retry_fallback.enqueue_retry(
+                job_url,
+                reason="unsubmitted_or_early_block",
+                job_description=real_jd,
+            )
+        return ok
     finally:
+        retry_fallback.clear_checkpoint(job_url)
         playwright_active = False
 
 
-def _run_playwright_apply_impl(job_url, job_description=""):
+def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=False):
     """
     Navigates to the job_url, takes a screenshot, extracts form HTML, 
     sends to Gemini to get mappings, and fills the form automatically.
@@ -2266,6 +2343,7 @@ def _run_playwright_apply_impl(job_url, job_description=""):
                         any(phrase in page_title for phrase in not_found_title_phrases)):
                     msg = f"⚠️ The link is broken or the job post was deleted (404 Page Not Found).\n\nURL: {job_url}"
                     print(f"[Browser] 404 Page detected at {job_url}")
+                    retry_fallback.mark_no_retry(job_url)
                     if bot and active_chat_id:
                         try: bot.send_message(active_chat_id, msg)
                         except: pass
@@ -2492,68 +2570,38 @@ def _run_playwright_apply_impl(job_url, job_description=""):
                     continue
 
             
-            # --- Enterprise Adapters (Workday, Lever, Greenhouse) ---
+            # --- Enterprise Adapters: deterministic core pre-fill -> AI handoff ---
+            # Adapters never declare a job submitted on their own. Submission is
+            # confirmed once, later, by the AI loop via application_submitted.
+            adapter_notes = []
+            _norm_adapter = normalize_adapter_result
+
+            adapter_jobs = []
             if "myworkdayjobs.com" in job_url or "workday.com" in job_url:
                 bot_email = os.getenv("BOT_EMAIL")
                 bot_pass = os.getenv("BOT_EMAIL_PASSWORD")
-                execute_workday_adapter(page, profile, bot_email, bot_pass)
-
+                adapter_jobs.append(("Workday", lambda: execute_workday_adapter(page, profile, bot_email, bot_pass)))
             if "jobs.lever.co" in job_url:
-                execute_lever_adapter(page, profile)
-
-            # FEATURE 1: Greenhouse adapter
+                adapter_jobs.append(("Lever", lambda: execute_lever_adapter(page, profile)))
             if any(x in job_url for x in ["greenhouse.io", "grnh.se", "boards.greenhouse"]):
                 bot_email = os.getenv("BOT_EMAIL")
-                bot_pass  = os.getenv("BOT_EMAIL_PASSWORD")
-                execute_greenhouse_adapter(page, profile, bot_email, bot_pass)
-                # Take a screenshot immediately after Greenhouse adapter finishes
-                gh_screenshot = "greenhouse_applied.png"
-                page.screenshot(path=gh_screenshot)
-                active_chat_id = load_chat_id()
-                if bot and active_chat_id:
-                    try:
-                        with open(gh_screenshot, "rb") as ph:
-                            bot.send_photo(
-                                active_chat_id, ph,
-                                caption=(
-                                    f"✅ *Greenhouse Application Submitted!*\n"
-                                    f"🏢 *URL:* `{job_url[:80]}`\n"
-                                    f"📎 *Resume:* Uploaded\n"
-                                    f"👤 *Name:* {profile.get('full_name','')}\n"
-                                    f"📧 *Email:* {profile.get('email','')}\n"
-                                    f"📞 *Phone:* {profile.get('phone','')}\n"
-                                    f"🔗 *LinkedIn:* {profile.get('linkedin','')}\n"
-                                    f"⏰ *Time:* {time.strftime('%d %b %Y, %I:%M %p')}"
-                                ),
-                                parse_mode=None
-                            )
-                    except Exception as gh_e:
-                        print(f"[Greenhouse] Screenshot send failed: {gh_e}")
+                bot_pass = os.getenv("BOT_EMAIL_PASSWORD")
+                adapter_jobs.append(("Greenhouse", lambda: execute_greenhouse_adapter(page, profile, bot_email, bot_pass)))
+            if any(x in job_url for x in ["smartrecruiters.com", "smrtr.io"]):
+                adapter_jobs.append(("SmartRecruiters", lambda: execute_smartrecruiters_adapter(page, profile)))
 
-            # FEATURE 2: SmartRecruiters adapter (Freshworks, Robert Bosch, Avery Dennison)
-            if any(x in job_url for x in ["smartrecruiters.com", "jobs.smartrecruiters.com", "smrtr.io"]):
-                execute_smartrecruiters_adapter(page, profile)
-                sr_screenshot = "smartrecruiters_applied.png"
+            for adapter_name, run_adapter in adapter_jobs:
                 try:
-                    page.screenshot(path=sr_screenshot)
-                    active_chat_id = load_chat_id()
-                    if bot and active_chat_id:
-                        with open(sr_screenshot, "rb") as ph:
-                            bot.send_photo(
-                                active_chat_id, ph,
-                                caption=(
-                                    f"✅ *SmartRecruiters Application Submitted!*\n"
-                                    f"🏢 *Company:* Freshworks / Bosch / Enterprise\n"
-                                    f"📎 *Resume:* Uploaded\n"
-                                    f"👤 *Name:* {profile.get('full_name','')}\n"
-                                    f"📧 *Email:* {profile.get('email','')}\n"
-                                    f"📞 *Phone:* {profile.get('phone','')}\n"
-                                    f"⏰ *Time:* {time.strftime('%d %b %Y, %I:%M %p')}"
-                                ),
-                                parse_mode=None
-                            )
-                except Exception as sr_e:
-                    print(f"[SmartRecruiters] Screenshot send notice: {sr_e}")
+                    norm = _norm_adapter(run_adapter())
+                    print(f"[{adapter_name} Adapter] Result: {norm['status']} ({norm['detail']})")
+                    if norm["status"] == "submitted_confirmed":
+                        adapter_notes.append(f"🧩 {adapter_name} adapter confirmed submission")
+                    elif norm["status"] == "filled_handoff":
+                        adapter_notes.append(f"🧩 {adapter_name} adapter pre-filled core fields (AI completing & verifying)")
+                    else:
+                        adapter_notes.append(f"🧩 {adapter_name} pre-fill failed ({norm['detail'][:40]}); using generic flow")
+                except Exception as ad_e:
+                    adapter_notes.append(f"🧩 {adapter_name} pre-fill error ({str(ad_e)[:40]}); using generic flow")
             
             # Track if the bot actually did any real work
             any_fields_filled = False
@@ -2571,18 +2619,14 @@ def _run_playwright_apply_impl(job_url, job_description=""):
             dynamic_resume = generate_dynamic_resume(job_url, full_jd, profile)
             dynamic_cover_letter = generate_dynamic_cover_letter(job_url, full_jd, profile, gemini_client, groq_client=groq_client)
             
-            # Load checkpoint to prevent restarting
+            # Fresh browser session: always start at step 0. Old checkpoints.json
+            # indices from previous sessions skipped page-1 fields (or skipped the
+            # whole loop when start_step == 5). Clear stale entries on disk.
             checkpoint_file = "checkpoints.json"
             checkpoints = {}
-            if os.path.exists(checkpoint_file):
-                try:
-                    with open(checkpoint_file, "r") as f:
-                        checkpoints = json.load(f)
-                except: pass
-            
-            start_step = checkpoints.get(job_url, 0)
-            if start_step > 0:
-                print(f"[Browser] Checkpoint found! Resuming from step {start_step + 1}...")
+            retry_fallback.clear_checkpoint(job_url)
+            start_step = 0
+            qa_report = []  # Bound before loop: step-0 "no fields" break happens before inner init
 
             # Max 5 steps for multi-step forms
             for step in range(start_step, 5):
@@ -3186,6 +3230,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         page,
                         timeout=float(os.getenv("CAPTCHA_TIMEOUT", "120")),
                         force=captcha_solver.page_says_blocked(page),
+                        click_first=not prefer_paid_captcha,
                     )
                     if cap.get("success"):
                         print(f"[Browser] 🔐 CAPTCHA handled via {cap.get('solver')} ({cap.get('type')})")
@@ -3404,6 +3449,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                                     page,
                                     timeout=float(os.getenv("CAPTCHA_TIMEOUT", "120")),
                                     force=True,
+                                    click_first=not prefer_paid_captcha,
                                 )
                             except Exception as cap_ex:
                                 cap_retry = {"success": False, "reason": f"solver_error: {str(cap_ex)[:80]}"}
@@ -3486,12 +3532,8 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                     except Exception as verify_e:
                         print(f"[AI Verify] Post-submit check failed (non-fatal): {verify_e}")
 
-                    # Save Checkpoint after successful step
+                    # In-memory progress only — never persisted as a cross-session step offset.
                     checkpoints[job_url] = step + 1
-                    try:
-                        with open(checkpoint_file, "w") as f:
-                            json.dump(checkpoints, f)
-                    except: pass
                 else:
                     print("[Browser] No submit selector found, triggering Live Takeover Handoff...")
                     global HANDOFF_ACTIVE, HANDOFF_PAGE, HANDOFF_URL
@@ -3533,25 +3575,44 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
             cold_email_sent = False
             notion_status = "🟡 Not Synced"
             
+            try:
+                from urllib.parse import urlparse as _urlparse
+                _netloc = _urlparse(job_url).netloc.lower()
+                company_hint = next(
+                    (part for part in _netloc.split(".") if part and part not in ("www", "boards", "jobs", "job-boards", "careers", "apply")),
+                    "",
+                )
+            except Exception:
+                company_hint = ""
+
+            retry_status = ""
             if application_submitted:
-                # Send Cold Email first and capture status (skip when user already applied manually elsewhere)
+                # Remove from retry queue if this job previously failed and is now confirmed.
+                retry_fallback.clear_retry(job_url)
+                # Post-success cold email is optional (avoid spamming HR right after portal apply).
                 if submitted_manually_by_user:
                     email_status = "⏭️ Skipped (applied manually)"
-                else:
+                elif retry_fallback.env_flag("COLD_EMAIL_AFTER_APPLY", False):
                     try:
                         bot_email_addr = os.getenv("BOT_EMAIL")
                         bot_pw = os.getenv("BOT_EMAIL_PASSWORD")
-                        if bot_email_addr and bot_pw:
+                        if bot_email_addr and bot_pw and not retry_fallback.was_cold_email_sent(job_url):
                             print("[Features] Sending Cold Email...")
-                            success, email_msg = send_cold_email_if_found(full_jd, profile, dynamic_resume, bot_email_addr, bot_pw, gemini_client, groq_client=groq_client)
+                            success, email_msg = send_cold_email_if_found(
+                                full_jd, profile, dynamic_resume, bot_email_addr, bot_pw,
+                                gemini_client, groq_client=groq_client, company=company_hint,
+                            )
                             if success:
                                 email_status = f"✅ Sent! ({email_msg[:60]})"
                                 cold_email_sent = True
+                                retry_fallback.mark_cold_email_sent(job_url)
                             else:
                                 email_status = f"❌ {email_msg[:80]}"
                     except Exception as e:
                         email_status = f"❌ Error: {str(e)[:60]}"
                         print(f"[Cold Email] Failed: {e}")
+                else:
+                    email_status = "⏭️ Skipped (portal application confirmed)"
                 
                 # Sync to Notion and capture status
                 try:
@@ -3566,7 +3627,44 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         notion_status = f"❌ {notion_msg[:60]}"
                 except Exception as e:
                     notion_status = f"❌ Error: {str(e)[:60]}"
-            
+            else:
+                # Unsubmitted run: try cold email fallback ONCE per job (deduped across retries),
+                # and schedule a real retry with escalating strategy.
+                if submitted_manually_by_user:
+                    email_status = "⏭️ Skipped"
+                elif retry_fallback.env_flag("COLD_EMAIL_ON_FAILURE", True) and not retry_fallback.was_cold_email_sent(job_url):
+                    try:
+                        bot_email_addr = os.getenv("BOT_EMAIL")
+                        bot_pw = os.getenv("BOT_EMAIL_PASSWORD")
+                        if bot_email_addr and bot_pw:
+                            print("[Features] Portal unsubmitted — trying cold email fallback...")
+                            success, email_msg = send_cold_email_if_found(
+                                full_jd, profile, dynamic_resume, bot_email_addr, bot_pw,
+                                gemini_client, groq_client=groq_client, company=company_hint,
+                                reason_context=(
+                                    "I attempted to submit through the online portal but it was blocked by "
+                                    "automated verification, so I am applying directly via email instead."
+                                ),
+                            )
+                            if success:
+                                email_status = f"✅ Fallback Sent! ({email_msg[:60]})"
+                                cold_email_sent = True
+                                retry_fallback.mark_cold_email_sent(job_url)
+                            else:
+                                email_status = f"❌ {email_msg[:80]}"
+                    except Exception as e:
+                        email_status = f"❌ Error: {str(e)[:60]}"
+                        print(f"[Cold Email Fallback] Failed: {e}")
+
+                if retry_fallback.env_flag("AUTO_RETRY_ENABLED", True):
+                    fail_reason = "unsubmitted_after_form_fill" if any_fields_filled else "no_form_or_waf_blocked"
+                    queued = retry_fallback.enqueue_retry(
+                        job_url, reason=fail_reason, company=company_hint, job_description=full_jd
+                    )
+                    retry_status = "Scheduled (backoff + strategy escalation)" if queued else "Max attempts reached — needs manual review"
+                else:
+                    retry_status = "Disabled (AUTO_RETRY_ENABLED=0)"
+
             # 2. Build complete QA answers section
             qa_summary_lines = []
             for item in qa_report:
@@ -3604,15 +3702,21 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                     f"🟡 *Form Filled — Not Confirmed Submitted*\n"
                     f"⏰ {apply_time}\n"
                     f"🔗 [Open Application]({job_url})\n\n"
-                    f"_The form was filled, but no confirmation was detected (often an unsolved CAPTCHA or validation error). Not recorded as applied._"
+                    f"_The form was filled, but no confirmation was detected (often an unsolved CAPTCHA or validation error). Not recorded as applied._\n"
+                    f"📧 Cold email fallback: {email_status}\n"
+                    f"🔁 Retry: {retry_status}"
                 )
             else:
                 final_caption = (
                     f"⚠️ *No Form Found*\n"
                     f"⏰ {apply_time}\n"
                     f"🔗 [Apply Manually]({job_url})\n\n"
-                    f"_Page may require Google Sign-In or CAPTCHA._"
+                    f"_Page may require Google Sign-In or CAPTCHA._\n"
+                    f"📧 Cold email fallback: {email_status}\n"
+                    f"🔁 Retry: {retry_status}"
                 )
+            if adapter_notes:
+                final_caption += "\n" + "\n".join(adapter_notes[:3])
             
             # 5. Send screenshot + full report as one message
             if bot and active_chat_id:
@@ -3672,14 +3776,28 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                 
         except Exception as e:
             if "GEMINI_RATE_LIMIT" in str(e):
-                raise e # Don't take screenshots for rate limits, just pass it up
+                # Actually queue the job before propagating rate limit to the worker.
+                retry_fallback.set_global_cooldown(900)
+                retry_fallback.enqueue_retry(
+                    job_url, reason="gemini_rate_limit", delay_seconds=900,
+                    job_description=locals().get("full_jd") or job_description,
+                )
+                raise e
 
             err_text = str(e)
             print(f"[Browser] Error during application: {err_text}")
-            
+            enqueued = retry_fallback.enqueue_retry(
+                job_url, reason=err_text[:160],
+                job_description=locals().get("full_jd") or job_description,
+            )
+            queue_note = (
+                "Sent to the Retry Queue — automatic retry is scheduled."
+                if enqueued else
+                "Max retry attempts reached — not re-queued. Manual review needed."
+            )
             if bot and active_chat_id:
                 try:
-                    bot.send_message(active_chat_id, f"🚨 *System Alert: Application Halted*\n\n*Reason:* `{err_text[:150]}...`\n\n_Don't worry, the job has been sent to the Retry Queue._", parse_mode=None)
+                    bot.send_message(active_chat_id, f"🚨 *System Alert: Application Halted*\n\n*Reason:* `{err_text[:150]}...`\n\n_{queue_note}_", parse_mode=None)
                 except: pass
                 
             # Take error screenshot
@@ -3694,6 +3812,10 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
             return False
         finally:
             playwright_active = False
+            try:
+                retry_fallback.clear_checkpoint(job_url)
+            except Exception:
+                pass
             try:
                 video_path = None
                 if 'page' in locals() and page and page.video:
@@ -4541,33 +4663,8 @@ def scrape_telegram_channel():
     active_chat_id = load_chat_id()
     applied_jobs = load_applied_jobs()
 
-    # --- Auto-Retry Failed Applications ---
-    retry_queue = load_retry_queue()
-    now_ts = time.time()
-    for job_url, data in list(retry_queue.items()):
-        if now_ts - data["timestamp"] > 1800:  # 30 minutes
-            print(f"[Retry] Retrying failed job: {job_url}")
-            try:
-                success = run_playwright_apply(job_url)
-                if success:
-                    print(f"[Retry] Success! {job_url}")
-                    log_job(job_url, "Retried", success, "Auto applied on retry")
-                    del retry_queue[job_url]
-                else:
-                    data["attempts"] += 1
-                    if data["attempts"] >= 3:
-                        print(f"[Retry] Giving up on {job_url} after 3 attempts.")
-                        del retry_queue[job_url]
-                save_retry_queue(retry_queue)
-                time.sleep(random.uniform(30, 60))
-            except Exception as retry_e:
-                if "GEMINI_RATE_LIMIT" in str(retry_e):
-                    if bot and active_chat_id:
-                        try: bot.send_message(active_chat_id, "⏳ *API Cooldown Activated*\n\n_Speed limit hit during retry. Sleeping 15 min._", parse_mode=None)
-                        except: pass
-                    return
-                print(f"[Retry] Error: {retry_e}")
-                time.sleep(10)
+    # Retries run in their own background thread (`retry_worker_loop`) so a
+    # Gemini rate-limit or retry delay can never abort channel scraping.
 
     # --- Scrape each channel in the list ---
     total_applied = 0

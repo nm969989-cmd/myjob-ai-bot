@@ -140,3 +140,9 @@ running everything.
 
 `.github/workflows/verify.yml` runs the Python offline suite, the Playwright
 browser tests, and the two Node test files on every pull request.
+
+## Retry, checkpoints, and cold email fallback
+- Retries live in `retry_fallback.py` (background `retry_worker_loop` daemon), never inside `scrape_telegram_channel`.
+- Fresh browser sessions always start at `start_step = 0` and clear `checkpoints.json` entries in `finally`.
+- Adapters in `enterprise_adapters.py` pre-fill core fields and return `{status, detail}`; only `application_submitted` in `_run_playwright_apply_impl` (or verified adapter `submitted_confirmed`) means submitted.
+- Cold email on failure is deduplicated in `cold_email_log.json` and filters non-HR addresses via `bot_features.extract_best_recipient_email`.

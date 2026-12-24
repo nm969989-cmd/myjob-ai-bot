@@ -114,10 +114,78 @@ def fetch_otp_from_email(bot_email, bot_password, search_keyword="verify", timeo
 # ─────────────────────────────────────────────────────
 # FEATURE 1: LEVER ADAPTER (Enhanced)
 # ─────────────────────────────────────────────────────
+def normalize_adapter_result(res):
+    """
+    Normalize adapter return values into a single contract:
+      {"status": "submitted_confirmed" | "filled_handoff" | "failed", "detail": str}
+    Legacy booleans are accepted: True -> filled_handoff (never assumed submitted).
+    """
+    if isinstance(res, dict):
+        status = res.get("status")
+        if status not in ("submitted_confirmed", "filled_handoff", "failed"):
+            status = "failed"
+        return {"status": status, "detail": str(res.get("detail", ""))[:200]}
+    if res is True:
+        return {"status": "filled_handoff", "detail": "legacy_true_handoff"}
+    return {"status": "failed", "detail": "adapter_failed_or_exception"}
+
+
+def _profile_location(profile):
+    profile = profile or {}
+    return (
+        profile.get("location")
+        or profile.get("current_location")
+        or profile.get("city")
+        or ""
+    ).strip()
+
+
+def _neutral_lever_comment(profile):
+    skills = str(profile.get("skills") or "").strip()
+    exp = str(profile.get("experience_years") or "").strip()
+    summary = str(profile.get("summary") or "").strip()
+    if summary:
+        return summary[:600]
+    parts = []
+    if exp and exp not in ("0", "0.0"):
+        parts.append(f"{exp} years of professional experience")
+    if skills:
+        parts.append(f"skills in {skills}")
+    if not parts:
+        return "I am very interested in this role and would welcome the chance to discuss how I can contribute."
+    return "Background includes " + " and ".join(parts) + "."
+
+
+def _select_prefer_not_to_say(page, selectors):
+    """Select an explicit 'prefer not to say'/'decline' option — never blind index=1."""
+    js = """
+    (sel) => {
+      for (const s of sel) {
+        const el = document.querySelector(s);
+        if (!el || el.tagName.toLowerCase() !== 'select') continue;
+        const opts = Array.from(el.options || []);
+        const match = opts.find(o => /prefer not|decline|do not wish|don't wish|choose not/i.test(o.textContent || ''));
+        if (match) {
+          el.value = match.value;
+          el.dispatchEvent(new Event('change', {bubbles: true}));
+          return true;
+        }
+      }
+      return false;
+    }
+    """
+    try:
+        return bool(page.evaluate(js, selectors))
+    except Exception:
+        return False
+
+
 def execute_lever_adapter(page, profile):
     """
-    Highly specialized adapter for Lever (jobs.lever.co).
-    Lever is a predictable React app — fills fields with native React event dispatch.
+    Pre-fill adapter for Lever (jobs.lever.co).
+    Fills standard fields deterministically and hands back to the AI loop
+    for custom questions, CAPTCHA, and verified submission.
+    Returns a status dict (never claims submission by itself).
     """
     print("[Lever Adapter] Intercepting Lever application...")
     try:
@@ -172,17 +240,17 @@ def execute_lever_adapter(page, profile):
             "input[name='urls[LinkedIn]']":    profile.get("linkedin", ""),
             "input[name='urls[GitHub]']":      profile.get("github", ""),
             "input[name='urls[Portfolio]']":   profile.get("portfolio", ""),
-            "textarea[name='comments']":       f"Passionate fresher with {profile.get('experience_years','0')} years experience in {profile.get('skills','')}. Eager to contribute and grow.",
+            "textarea[name='comments']":       _neutral_lever_comment(profile),
         }
         for selector, value in mapping.items():
             lever_fill(selector, value)
             time.sleep(random.uniform(0.2, 0.5))
 
-        print("[Lever Adapter] ✅ Core fields injected. Handing back to AI engine for custom questions...")
-        return True
+        print("[Lever Adapter] Core fields pre-filled. Handing back to AI engine for custom questions & verified submit...")
+        return {"status": "filled_handoff", "detail": "lever_core_prefilled"}
     except Exception as e:
         print(f"[Lever Adapter] Failed: {e}")
-        return False
+        return {"status": "failed", "detail": str(e)[:120]}
 
 # ─────────────────────────────────────────────────────
 # FEATURE 1: GREENHOUSE ADAPTER (NEW)
@@ -196,7 +264,7 @@ def execute_greenhouse_adapter(page, profile, bot_email=None, bot_password=None)
     print("[Greenhouse Adapter] Intercepting Greenhouse application...")
     try:
         # 1. Click "Apply for this Position" if on job landing page
-        for btn_text in ["Apply for this Position", "Apply Now", "Apply", "Submit Application"]:
+        for btn_text in ["Apply for this Position", "Apply Now", "Apply"]:
             btn = page.locator(f"a:has-text('{btn_text}'), button:has-text('{btn_text}')").first
             try:
                 if btn.is_visible(timeout=2000):
@@ -265,10 +333,12 @@ def execute_greenhouse_adapter(page, profile, bot_email=None, bot_password=None)
         gh_fill("input[name*='portfolio']",     profile.get("portfolio", ""))
         gh_fill("input[placeholder*='LinkedIn']", profile.get("linkedin", ""))
 
-        # Location
-        gh_fill("input[name*='location']",      "Bengaluru, Karnataka, India")
-        gh_fill("input[placeholder*='City']",   "Bengaluru")
-        gh_fill("#job_application_location",    "Bengaluru, Karnataka, India")
+        # Location — strictly from candidate profile (never hardcoded city)
+        loc = _profile_location(profile)
+        if loc:
+            gh_fill("input[name*='location']",      loc)
+            gh_fill("input[placeholder*='City']",   loc)
+            gh_fill("#job_application_location",    loc)
 
         # 3. Upload Resume
         for resume_sel in [
@@ -303,35 +373,17 @@ def execute_greenhouse_adapter(page, profile, bot_email=None, bot_password=None)
             "select[id*='veteran']", "select[name*='veteran']",
             "select[id*='disability']", "select[name*='disability']",
         ]
-        for sel in eeo_selectors:
-            try:
-                el = page.locator(sel).first
-                if el.is_visible(timeout=500):
-                    el.select_option(index=1)  # "I prefer not to say" is usually index 1
-                    time.sleep(0.3)
-            except Exception:
-                pass
+        _select_prefer_not_to_say(page, eeo_selectors)
 
-        # 5. Submit button
-        for submit_text in ["Submit Application", "Submit", "Apply"]:
-            try:
-                btn = page.locator(f"input[value='{submit_text}'], button:has-text('{submit_text}')").first
-                if btn.is_visible(timeout=2000):
-                    btn.scroll_into_view_if_needed()
-                    time.sleep(random.uniform(0.5, 1.0))
-                    btn.click()
-                    print(f"[Greenhouse Adapter] ✅ Clicked '{submit_text}' button!")
-                    time.sleep(5.0)
-                    break
-            except Exception:
-                pass
-
-        print("[Greenhouse Adapter] ✅ Application complete!")
-        return True
+        # 5. Do NOT click submit prematurely (custom required questions and CAPTCHA
+        # are usually still empty). Hand off to the AI loop which completes custom
+        # questions, solves CAPTCHA, submits, and verifies confirmation honestly.
+        print("[Greenhouse Adapter] Core fields + resume pre-filled. Handing off for custom questions & verified submit...")
+        return {"status": "filled_handoff", "detail": "greenhouse_core_prefilled"}
 
     except Exception as e:
         print(f"[Greenhouse Adapter] Failed: {e}")
-        return False
+        return {"status": "failed", "detail": str(e)[:120]}
 
 # ─────────────────────────────────────────────────────
 # WORKDAY ADAPTER (Enhanced with OTP)
@@ -419,11 +471,11 @@ def execute_workday_adapter(page, profile, bot_email, bot_password):
                         else:
                             print("[Workday Adapter] ⚠️ Could not fetch OTP. Manual intervention needed.")
 
-        print("[Workday Adapter] ✅ Auth complete. Handing off to Shadow DOM engine...")
-        return True
+        print("[Workday Adapter] Auth step complete. Handing off to form engine...")
+        return {"status": "filled_handoff", "detail": "workday_auth_handoff"}
     except Exception as e:
         print(f"[Workday Adapter] Failed: {e}")
-        return False
+        return {"status": "failed", "detail": str(e)[:120]}
 
 
 # ─────────────────────────────────────────────────────
@@ -480,7 +532,7 @@ def execute_smartrecruiters_adapter(page, profile):
         last_name  = name_parts[1] if len(name_parts) > 1 else (first_name or "Applicant")
         email = profile.get("email", "")
         phone = profile.get("phone", "")
-        city = profile.get("city", "Chennai, Tamil Nadu, India")
+        city = _profile_location(profile)
         linkedin = profile.get("linkedin", "")
         github = profile.get("github", "")
 
@@ -530,23 +582,11 @@ def execute_smartrecruiters_adapter(page, profile):
         except Exception:
             pass
 
-        # 6. Submit button
-        for submit_text in ["Submit", "Send", "Apply now", "Submit Application", "Next"]:
-            try:
-                btn = page.locator(f"button:has-text('{submit_text}'), input[value='{submit_text}'], [data-test='submit-button']").first
-                if btn.is_visible(timeout=2000):
-                    btn.scroll_into_view_if_needed()
-                    time.sleep(random.uniform(0.5, 1.0))
-                    btn.click()
-                    print(f"[SmartRecruiters Adapter] ✅ Clicked '{submit_text}' button!")
-                    time.sleep(4.0)
-                    break
-            except Exception:
-                pass
-
-        print("[SmartRecruiters Adapter] ✅ Application sequence finished successfully!")
-        return True
+        # 6. Hand off to AI loop for screening questions, CAPTCHA and verified submit
+        # rather than clicking submit blindly on an incomplete form.
+        print("[SmartRecruiters Adapter] Core fields pre-filled. Handing off for screening questions & verified submit...")
+        return {"status": "filled_handoff", "detail": "smartrecruiters_core_prefilled"}
     except Exception as e:
         print(f"[SmartRecruiters Adapter] Execution notice: {e}")
-        return False
+        return {"status": "failed", "detail": str(e)[:120]}
 
