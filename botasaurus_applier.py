@@ -851,10 +851,10 @@ def bypass_cloudflare_for_playwright(job_url: str, timeout: int = None, headless
         ).split(",")
         if e.strip()
     ]
-    # Alias common spellings (capsolver/2captcha both feed the paid Turnstile slot)
+    # Alias common spellings (capsolver/2captcha/nocaptchaai all feed the paid Turnstile slot)
     engines = list(dict.fromkeys(
         "camoucat" if e in ("camoufox", "camoucat")
-        else ("twocaptcha" if e in ("twocaptcha", "2captcha", "capsolver") else e)
+        else ("twocaptcha" if e in ("twocaptcha", "2captcha", "capsolver", "nocaptchaai", "nocaptcha", "ncai") else e)
         for e in engines
     ))
 
@@ -890,7 +890,9 @@ def bypass_cloudflare_for_playwright(job_url: str, timeout: int = None, headless
                 res = _bypass_with_camoucat(job_url, timeout=timeout or 45, proxy=cand_proxy)
                 res["engine"] = "camoucat"
             elif eng == "twocaptcha":
-                if not _env_flag("TWOCAPTCHA_CF_BYPASS", True) or not _paid_turnstile_provider():
+                # _paid_turnstile_provider() already honors per-provider flags:
+                # TWOCAPTCHA_CF_BYPASS, CAPSOLVER_CF_BYPASS, NOCAPTCHAAI_CF_BYPASS.
+                if not _paid_turnstile_provider():
                     continue
                 try:
                     _tc_timeout = max(
@@ -1352,7 +1354,11 @@ def _twocaptcha_api_key() -> str:
 
 
 def _paid_turnstile_provider():
-    """Return '2captcha' or 'capsolver' when a paid Turnstile solver is usable."""
+    """Return '2captcha', 'capsolver' or 'nocaptchaai' when usable for Turnstile.
+
+    NoCaptcha AI Turnstile is wallet-billed ($0.0005/solve) outside subscription
+    plan credits per official docs, so it is opt-in via NOCAPTCHAAI_CF_BYPASS=1.
+    """
     import solver_providers
 
     tc_ok = (
@@ -1361,14 +1367,19 @@ def _paid_turnstile_provider():
         and bool(_twocaptcha_api_key())
     )
     cs_ok = _env_flag("CAPSOLVER_CF_BYPASS", True) and bool(solver_providers.cs_api_key())
+    nc_ok = _env_flag("NOCAPTCHAAI_CF_BYPASS", False) and bool(solver_providers.nc_api_key())
     pref = solver_providers.requested_provider()
     if pref == "2captcha":
         return "2captcha" if tc_ok else None
     if pref == "capsolver":
         return "capsolver" if cs_ok else ("2captcha" if tc_ok else None)
+    if pref == "nocaptchaai":
+        return "nocaptchaai" if nc_ok else None
     if tc_ok:
         return "2captcha"
-    return "capsolver" if cs_ok else None
+    if cs_ok:
+        return "capsolver"
+    return "nocaptchaai" if nc_ok else None
 
 
 def _solve_twocaptcha_turnstile(params: dict, timeout: float = 90.0, provider: str = None) -> str:
@@ -1378,6 +1389,9 @@ def _solve_twocaptcha_turnstile(params: dict, timeout: float = 90.0, provider: s
         import solver_providers
         token = solver_providers.solve_capsolver_turnstile(params, timeout=timeout)
         return token
+    if prov == "nocaptchaai":
+        import solver_providers
+        return solver_providers.solve_nocaptchaai_turnstile(params, timeout=timeout)
 
     api_key = _twocaptcha_api_key()
     if not api_key:
@@ -1424,9 +1438,9 @@ def _twocaptcha_worker(job_url: str, timeout: int = 75, proxy: str = None, stop_
     if not prov:
         return {
             "success": False, "bypassed": False, "cookies": [], "user_agent": "",
-            "message": "Paid Turnstile skipped: TWOCAPTCHA_API_KEY or CAPSOLVER_API_KEY not configured (or disabled)",
+            "message": "Paid Turnstile skipped: TWOCAPTCHA_API_KEY, CAPSOLVER_API_KEY or NOCAPTCHAAI_API_KEY not configured (or disabled)",
         }
-    prov_label = "CapSolver" if prov == "capsolver" else "2captcha"
+    prov_label = {"capsolver": "CapSolver", "nocaptchaai": "NoCaptchaAI"}.get(prov, "2captcha")
 
     try:
         with ensure_xvfb_display():

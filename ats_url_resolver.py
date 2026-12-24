@@ -470,3 +470,57 @@ def resolve_ats_url(url: str, timeout: Optional[float] = None, session=None) -> 
         return resolve_ats_url_info(url, timeout=timeout, session=session)["url"]
     except Exception:
         return url
+
+
+def is_canonical_ats_url(url: str) -> bool:
+    """Public helper: True when URL is already on a canonical ATS job page."""
+    return _is_direct_canonical(url or "")
+
+
+def resolve_from_html(html: str, page_url: str = "", timeout: Optional[float] = None, session=None) -> dict:
+    """Resolve from already-rendered DOM HTML (for client-side React SPA career pages).
+
+    Same safety contract as resolve_ats_url: rewrites ONLY when exactly one unique
+    (ats, org, job_id) candidate exists in the rendered DOM and the public ATS API
+    confirms it. Falls back to ``page_url`` unchanged otherwise. Cached per URL.
+    """
+    fallback = page_url or ""
+    if not is_enabled() or not html:
+        return {"url": fallback, "changed": False, "ats": None, "reason": "disabled_or_empty"}
+
+    cache_key = "dom:" + fallback
+    cache_path = _cache_file_path()
+    with _CACHE_LOCK:
+        cache = _load_cache(cache_path)
+        entry = cache.get(cache_key)
+        if isinstance(entry, dict):
+            age = time.time() - float(entry.get("ts") or 0)
+            ttl = POSITIVE_TTL if entry.get("changed") else NEGATIVE_TTL
+            if age < ttl and entry.get("url"):
+                return {
+                    "url": entry["url"],
+                    "changed": bool(entry.get("changed")),
+                    "ats": entry.get("ats") or None,
+                    "reason": "cache_hit",
+                }
+
+    cands = _extract_candidates(html, page_url)
+    budget = timeout if timeout is not None else float(os.getenv("ATS_RESOLVE_TIMEOUT", "8") or 8)
+    deadline = time.time() + max(2.0, min(budget, 25.0))
+
+    if not cands:
+        info = {"url": fallback, "changed": False, "ats": None, "reason": "no_candidate"}
+    elif len(cands) > 1:
+        info = {"url": fallback, "changed": False, "ats": None, "reason": "multiple_candidates"}
+    else:
+        resolved = _validate_candidate(cands[0], deadline, session=session)
+        if resolved:
+            info = {"url": resolved, "changed": resolved != fallback, "ats": cands[0][0], "reason": "validated_candidate"}
+        else:
+            info = {"url": fallback, "changed": False, "ats": None, "reason": "validation_failed"}
+
+    with _CACHE_LOCK:
+        cache = _load_cache(cache_path)
+        cache[cache_key] = {"url": info["url"], "changed": info["changed"], "ats": info.get("ats") or "", "ts": time.time()}
+        _save_cache(cache_path, cache)
+    return info

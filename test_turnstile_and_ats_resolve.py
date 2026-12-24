@@ -444,3 +444,27 @@ def test_main_wrapper_survives_resolver_exception(monkeypatch):
 
     assert main.run_playwright_apply("https://jobs.lever.co/acme/12345678-1234-1234-1234-123456789012") is True
     assert seen == ["https://jobs.lever.co/acme/12345678-1234-1234-1234-123456789012"]
+
+
+def test_resolve_from_html_single_and_multi(monkeypatch):
+    monkeypatch.setattr(resolver, "is_safe_public_url", lambda url, resolver=None: True)
+    page_url = "https://careers.example.com/spa-job"
+    html_one = '<a href="https://jobs.lever.co/acme/7c5d03b5-ce74-45b7-b38d-c46adce58047">Apply</a>'
+    lid = "7c5d03b5-ce74-45b7-b38d-c46adce58047"
+    sess = FakeSession({
+        f"https://api.lever.co/v0/postings/acme/{lid}": FakeResponse(200, json.dumps({"id": lid})),
+    })
+    info = resolver.resolve_from_html(html_one, page_url, session=sess)
+    assert info["changed"] is True
+    assert info["url"] == f"https://jobs.lever.co/acme/{lid}"
+
+    # Ambiguous multi-link page must never rewrite
+    html_multi = html_one + '<a href="https://jobs.lever.co/acme/11111111-2222-3333-4444-555555555555">Other job</a>'
+    info2 = resolver.resolve_from_html(html_multi, page_url + "?p=2", session=sess)
+    assert info2["changed"] is False and info2["url"] == page_url + "?p=2"
+
+
+def test_is_canonical_ats_url_helper():
+    assert resolver.is_canonical_ats_url("https://job-boards.greenhouse.io/acme/jobs/123") is True
+    assert resolver.is_canonical_ats_url("https://jobs.lever.co/acme/7c5d03b5-ce74-45b7-b38d-c46adce58047") is True
+    assert resolver.is_canonical_ats_url("https://careers.example.com/job/1") is False

@@ -41,6 +41,8 @@ form_hash_cache.json
 retry_queue.json
 cold_email_log.json
 ats_url_cache.json
+ats_boards.json
+ats_feed_state.json
 
 # Application lifecycle tracker (funnel, follow-ups, interviews)
 application_tracker.json

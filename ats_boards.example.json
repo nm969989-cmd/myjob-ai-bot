@@ -1,0 +1,12 @@
+{
+  "greenhouse": [
+    "databricks",
+    "anthropic"
+  ],
+  "lever": [
+    "binance"
+  ],
+  "ashby": [
+    "linear"
+  ]
+}

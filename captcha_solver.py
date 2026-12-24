@@ -481,13 +481,27 @@ def get_bframe(page):
 # ---------------------------------------------------------------------------
 
 def _download_and_transcribe(mp3_url: str, workdir: str) -> str:
-    """Download reCAPTCHA audio MP3 -> 16k mono WAV via ffmpeg -> transcript."""
+    """Download reCAPTCHA audio MP3 -> transcript.
+
+    When NOCAPTCHAAI_API_KEY is set (CAPTCHA_AUDIO_NCAI_TRANSCRIBE=1), uses NoCaptcha
+    AI's dedicated reCAPTCHA audio model via POST /solve first (higher accuracy on
+    noisy reCAPTCHA clips than browser STT, no ffmpeg needed). Falls back to local
+    ffmpeg conversion + Google Web Speech if NCAI fails or is unconfigured.
+    """
     mp3_path = os.path.join(workdir, "challenge.mp3")
     wav_path = os.path.join(workdir, "challenge.wav")
     resp = requests.get(mp3_url, timeout=20)
     resp.raise_for_status()
     with open(mp3_path, "wb") as f:
         f.write(resp.content)
+
+    if solver_providers.nc_api_key() and _env_flag("CAPTCHA_AUDIO_NCAI_TRANSCRIBE", True):
+        try:
+            text = solver_providers.solve_nocaptchaai_audio(mp3_path=mp3_path, timeout=45.0)
+            if text:
+                return text
+        except Exception as e:
+            print(f"[CaptchaAudio] NoCaptcha AI transcription failed ({str(e)[:100]}); trying local STT.")
 
     proc = subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-i", mp3_path, "-ar", "16000", "-ac", "1", wav_path],
@@ -599,6 +613,174 @@ def solve_recaptcha_audio(page, timeout: Optional[float] = None, attempts: Optio
     return bool(read_token(page))
 
 
+def ncai_grid_solver_enabled() -> bool:
+    return _env_flag("NOCAPTCHAAI_GRID_SOLVER", True) and bool(solver_providers.nc_api_key())
+
+
+def _clean_grid_question(raw: str) -> str:
+    lines = (raw or "").splitlines()
+    kept = []
+    for ln in lines:
+        s = ln.strip()
+        if not s:
+            continue
+        low = s.lower()
+        if low.startswith("if there are none") or low.startswith("click verify") or low.startswith("click skip"):
+            continue
+        kept.append(s)
+    q = " ".join(kept).strip()
+    return q or (raw or "").strip()[:200]
+
+
+def _extract_grid_tile_b64(bframe, urls: list) -> list:
+    """Fetch each unique tile URL inside the reCAPTCHA bframe (same session/cookies)
+    and return pure base64 strings (no data: prefix)."""
+    uniq = list(dict.fromkeys(u for u in urls if u))
+    fetched = bframe.evaluate(
+        """
+        async (srcs) => {
+          const out = {};
+          for (const u of srcs) {
+            try {
+              if (u.startsWith('data:image/')) {
+                out[u] = u.split(',')[1] || '';
+                continue;
+              }
+              const r = await fetch(u, { credentials: 'include' });
+              if (!r.ok) { out[u] = null; continue; }
+              const buf = await r.arrayBuffer();
+              const bytes = new Uint8Array(buf);
+              let bin = '';
+              const chunk = 0x8000;
+              for (let i = 0; i < bytes.length; i += chunk) {
+                bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+              }
+              out[u] = btoa(bin);
+            } catch (e) { out[u] = null; }
+          }
+          return out;
+        }
+        """,
+        uniq,
+    )
+    mapping = fetched if isinstance(fetched, dict) else {}
+    ordered = [mapping.get(u) for u in urls]
+    if any(not b for b in ordered):
+        raise RuntimeError("failed to fetch one or more reCAPTCHA tile images")
+    return ordered
+
+
+def solve_recaptcha_grid_ncai(page, timeout: Optional[float] = None, max_rounds: Optional[int] = None) -> bool:
+    """Solve an open reCAPTCHA v2 image grid via NoCaptcha AI classification.
+
+    Clicks returned tile indexes in the live browser and presses Verify/Skip. Does
+    NOT download audio, so Google's 'automated queries' audio refusal does not block
+    this path. Never raises.
+    """
+    if not ncai_grid_solver_enabled():
+        return False
+    try:
+        budget = float(timeout) if timeout is not None else float(os.getenv("NOCAPTCHAAI_GRID_TIMEOUT", "90"))
+    except ValueError:
+        budget = 90.0
+    if max_rounds is None:
+        try:
+            max_rounds = int(os.getenv("NOCAPTCHAAI_GRID_ROUNDS", "4"))
+        except ValueError:
+            max_rounds = 4
+
+    deadline = time.time() + max(20.0, budget)
+    for rnd in range(max(1, max_rounds)):
+        if time.time() >= deadline:
+            break
+        if read_token(page):
+            return True
+        bframe = get_bframe(page)
+        if bframe is None:
+            return bool(read_token(page)) or not is_challenge_open(page)
+        try:
+            meta = bframe.evaluate(
+                """
+                () => {
+                  const tds = Array.from(document.querySelectorAll('td.rc-imageselect-tile'));
+                  const instr = document.querySelector('.rc-imageselect-instructions')
+                    || document.querySelector('.rc-imageselect-desc');
+                  const imgs = tds.map(td => {
+                    const im = td.querySelector('img');
+                    return im ? (im.currentSrc || im.src || '') : '';
+                  });
+                  return { count: tds.length, question: instr ? (instr.innerText || '') : '', urls: imgs };
+                }
+                """
+            )
+            if not isinstance(meta, dict) or not meta.get("count"):
+                if not is_challenge_open(page):
+                    return bool(read_token(page)) or not is_challenge_open(page)
+                time.sleep(1.5)
+                continue
+
+            count = int(meta["count"])
+            if count not in (9, 16):
+                print(f"[CaptchaGrid] Unexpected tile count {count}; cannot solve grid shape.")
+                time.sleep(2.0)
+                continue
+            question = _clean_grid_question(meta.get("question") or "")
+            qtype = "44" if count == 16 else "33"
+
+            # Check all tiles share one URL (legacy CSS sprite) -> split_33
+            urls = meta.get("urls") or []
+            if count == 9 and len(set(urls)) == 1 and urls[0]:
+                uniq_b64 = _extract_grid_tile_b64(bframe, urls[:1])
+                images_arg = uniq_b64
+                qtype = "split_33"
+            else:
+                images_arg = _extract_grid_tile_b64(bframe, urls)
+
+            remaining = max(10.0, min(60.0, deadline - time.time()))
+            indexes = solver_providers.solve_nocaptchaai_grid(
+                images_arg, question, qtype, getattr(page, "url", "") or "", timeout=remaining
+            )
+
+            if indexes:
+                tiles = bframe.locator("td.rc-imageselect-tile")
+                for idx in indexes:
+                    try:
+                        tiles.nth(idx).click(timeout=4000)
+                        time.sleep(0.45)
+                    except Exception:
+                        pass
+                time.sleep(2.2)  # allow dynamic replacement tiles to load
+                if read_token(page):
+                    return True
+                if not is_challenge_open(page):
+                    return True
+
+            # Submit current selection (or Skip/Verify when zero tiles selected)
+            verify_clicked = False
+            for sel in ("#recaptcha-verify-button", "#recaptcha-skip-button"):
+                try:
+                    loc = bframe.locator(sel).first
+                    if loc.count() and loc.is_visible():
+                        loc.click(timeout=4000)
+                        verify_clicked = True
+                        break
+                except Exception:
+                    continue
+            if not verify_clicked:
+                time.sleep(2.0)
+
+            if _challenge_cleared_or_solved(
+                page, bframe, wait_seconds=min(10.0, max(1.0, deadline - time.time()))
+            ):
+                return True
+            time.sleep(1.0)
+        except Exception as e:
+            print(f"[CaptchaGrid] Round {rnd + 1} error: {str(e)[:130]}")
+            time.sleep(2.0)
+
+    return bool(read_token(page))
+
+
 # ---------------------------------------------------------------------------
 # Paid path: 2captcha
 # ---------------------------------------------------------------------------
@@ -618,6 +800,11 @@ def solve_recaptcha(
 ) -> str:
     """Solve a reCAPTCHA through the configured paid provider and return the token."""
     provider = solver_providers.resolve_provider("recaptcha")
+    if provider == "nocaptchaai":
+        raise RuntimeError(
+            "NoCaptcha AI does not provide reCAPTCHA token tasks "
+            "(v2 uses NOCAPTCHAAI_GRID_SOLVER image-grid solving + NCAI audio transcription; v3 unsupported)"
+        )
     if provider == "capsolver":
         token = solver_providers.solve_capsolver_recaptcha(
             sitekey, page_url, version=version, invisible=invisible,
@@ -648,13 +835,14 @@ def solve_recaptcha(
 def solve_hcaptcha(sitekey: str, page_url: str, timeout: Optional[float] = None) -> str:
     """Solve an hCaptcha through 2captcha (or configured fallback) and return the token."""
     provider = solver_providers.resolve_provider("hcaptcha")
-    if provider == "capsolver":
-        # CapSolver's public task list omits hCaptcha; fall back to 2captcha when keyed.
+    if provider in ("capsolver", "nocaptchaai"):
+        # Neither CapSolver's public list nor NoCaptcha AI offers an hCaptcha token task;
+        # fall back to 2captcha when keyed.
         if not captcha_api_key() or _TwoCaptcha is None:
             raise RuntimeError(
-                "CapSolver does not support hCaptcha; set TWOCAPTCHA_API_KEY for hCaptcha"
+                f"{provider} does not support hCaptcha; set TWOCAPTCHA_API_KEY for hCaptcha"
             )
-        print("[Captcha] Provider capsolver selected for hCaptcha; falling back to 2captcha.")
+        print(f"[Captcha] Provider {provider} selected for hCaptcha; falling back to 2captcha.")
 
     api_key = captcha_api_key()
     if not api_key:
@@ -763,6 +951,20 @@ def solve_captcha_on_page(
                 return out
         except Exception:
             pass
+
+    # Image-grid solver via NoCaptcha AI (free plan credits; never downloads audio,
+    # so Google's datacenter-IP 'automated queries' audio refusal does not block it).
+    if (
+        info.get("type") == "recaptcha_v2"
+        and ncai_grid_solver_enabled()
+        and (force or bframe_open or is_challenge_open(page) or info.get("visible"))
+    ):
+        try:
+            if solve_recaptcha_grid_ncai(page, timeout=min(95.0, _default_timeout(timeout))):
+                out.update(success=True, solver="nocaptchaai_grid", reason="solved_by_ncai_grid")
+                return out
+        except Exception as _grid_err:
+            print(f"[Captcha] NoCaptcha AI grid solver note: {str(_grid_err)[:120]}")
 
     if not info.get("sitekey"):
         out["reason"] = "no_sitekey_found"

@@ -551,9 +551,75 @@ def retry_worker_loop():
         time.sleep(int(os.getenv("RETRY_WORKER_POLL_SECONDS", "60")))
 
 
+def _ats_feed_is_seen_url(url: str) -> bool:
+    try:
+        if url in load_applied_jobs():
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _ats_feed_notify(job: dict):
+    try:
+        _chat = load_chat_id()
+        if bot and _chat:
+            msg = (
+                f"🎯 *ATS Direct Match* ({str(job.get('ats_type', '')).upper()})\n\n"
+                f"💻 *Role:* {job.get('title', '')}\n"
+                f"🏢 *Company:* {job.get('company', '')}\n"
+                f"📍 *Location:* {job.get('location') or 'Not specified'}\n\n"
+                f"🔗 _Direct ATS link (no aggregator Cloudflare) — added to apply queue._"
+            )
+            bot.send_message(_chat, msg[:4096], parse_mode=None)
+    except Exception as _fe:
+        print(f"[ATS Feed] Telegram notify failed: {str(_fe)[:80]}")
+
+
+def ats_board_feed_loop():
+    """Poll free public Greenhouse/Lever/Ashby board APIs for configured companies.
+
+    Independent of Telegram channel scraping and browser state; pauses while a
+    Playwright apply or global Gemini cooldown is active. No-ops when no boards
+    are configured via ATS_BOARDS or ats_boards.json.
+    """
+    try:
+        from ats_board_feed import is_enabled as _ats_feed_enabled, poll_and_enqueue
+    except Exception as _imp_err:
+        print(f"[ATS Feed] Module unavailable: {_imp_err}")
+        return
+
+    try:
+        initial_delay = float(os.getenv("ATS_FEED_INITIAL_DELAY", "75"))
+    except ValueError:
+        initial_delay = 75.0
+    time.sleep(max(5.0, initial_delay))
+
+    while True:
+        try:
+            poll_mins = float(os.getenv("ATS_FEED_POLL_MINUTES", "30") or 30)
+        except ValueError:
+            poll_mins = 30.0
+        sleep_secs = max(300.0, poll_mins * 60.0)
+        try:
+            if _ats_feed_enabled() and not playwright_active and retry_fallback.cooldown_remaining() <= 0:
+                stats = poll_and_enqueue(
+                    enqueue_fn=application_queue.put,
+                    is_seen_url=_ats_feed_is_seen_url,
+                    notify_fn=_ats_feed_notify,
+                )
+                if stats.get("enqueued"):
+                    print(f"[ATS Feed] Queued {stats['enqueued']} fresh direct-ATS job(s).")
+        except Exception as _loop_err:
+            print(f"[ATS Feed] Loop error (non-fatal): {str(_loop_err)[:120]}")
+        time.sleep(sleep_secs)
+
+
 threading.Thread(target=application_worker, daemon=True).start()
 if retry_fallback.env_flag("RETRY_WORKER_AUTOSTART", True):
     threading.Thread(target=retry_worker_loop, daemon=True).start()
+if retry_fallback.env_flag("ATS_FEED_AUTOSTART", True):
+    threading.Thread(target=ats_board_feed_loop, daemon=True).start()
 
 def safe_load_json(filepath, default_val=None):
     if default_val is None:
@@ -1933,6 +1999,14 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False)
     returns) is recorded in the retry queue exactly once.
     """
     global playwright_active
+    if not job_description or len(str(job_description)) <= 80:
+        try:
+            from ats_board_feed import get_cached_jd
+            _cached_jd = get_cached_jd(job_url)
+            if _cached_jd:
+                job_description = _cached_jd
+        except Exception:
+            pass
     apply_url = job_url
     if os.getenv("ATS_URL_RESOLVE", "1").strip().lower() not in ("0", "false", "no"):
         try:
@@ -2340,7 +2414,24 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
 
             if not nav_success:
                 return False
-                
+
+            # Browser-rendered ATS fallback: career pages rendered client-side (SPA)
+            # often expose the real Greenhouse/Lever/Ashby link only in the live DOM.
+            # If there is exactly ONE validated canonical job match, jump to it once.
+            if os.getenv("ATS_URL_RESOLVE", "1").strip().lower() not in ("0", "false", "no"):
+                try:
+                    from ats_url_resolver import resolve_from_html, is_canonical_ats_url
+                    _cur_page_url = page.url or job_url
+                    if not is_canonical_ats_url(_cur_page_url):
+                        _dom_res = resolve_from_html(page.content(), _cur_page_url)
+                        _canon_from_dom = _dom_res.get("url")
+                        if _dom_res.get("changed") and _canon_from_dom and _canon_from_dom != _cur_page_url:
+                            print(f"[ATS Resolver] Rendered DOM resolved canonical ATS URL -> {_canon_from_dom}")
+                            page.goto(_canon_from_dom, timeout=25000, wait_until="domcontentloaded")
+                            job_url = _canon_from_dom
+                except Exception as _dom_ats_err:
+                    print(f"[ATS Resolver] Rendered DOM resolution note: {str(_dom_ats_err)[:90]}")
+
             time.sleep(random.uniform(3.0, 5.0)) # Human delay
             
             print("[Browser] Executing Human Mimicry to bypass bot detection...")
