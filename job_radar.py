@@ -262,6 +262,15 @@ def escape_md(text):
         return ""
     return str(text).replace("*", "").replace("_", " ").replace("[", "(").replace("]", ")").replace("`", "")
 
+
+def _source_quality(job):
+    """Outcome-based source score (0..1); neutral 0.5 when no history exists."""
+    try:
+        from application_tracker import source_score
+        return source_score(job.get("source") or job.get("link") or "")
+    except Exception:
+        return 0.5
+
 def safe_date_timestamp(date_val):
     """
     Safely converts any date representation (YYYY-MM-DD, ISO string, RFC 2822, 
@@ -1779,8 +1788,10 @@ def run_radar():
     # 🎯 SORTING ENGINE: Tamil Nadu (Tier 1) FIRST, then India (Tier 2), then Remote (Tier 3)
     def _priority_sort_key(job):
         tier = job.get("priority_tier", 2)
-        # Sort by tier ascending (1 first: TN, 2: India, 3: Remote), then date descending (newest first)
-        return (0 if priority_city(job.get('location')) else tier, -safe_date_timestamp(job.get("date_posted")))
+        # Sort by tier ascending (1 first: TN, 2: India, 3: Remote), then source
+        # quality (from tracked interview/offer outcomes), then newest first.
+        return (0 if priority_city(job.get('location')) else tier,
+                -_source_quality(job), -safe_date_timestamp(job.get("date_posted")))
 
     new_jobs.sort(key=_priority_sort_key)
 
@@ -1823,7 +1834,7 @@ def _filter_and_paginate_tn_jobs(jobs, limit=10, category=None, city=None, page=
             tier = 1
         else:
             tier = 2
-        return (tier, -safe_date_timestamp(job.get("date_posted")))
+        return (tier, -_source_quality(job), -safe_date_timestamp(job.get("date_posted")))
 
     filtered = sorted(jobs, key=_tn_rank)
     if category:
@@ -2169,7 +2180,7 @@ def get_tamil_nadu_jobs(limit=10, force_refresh=False, category=None, city=None,
             tier = 1
         else:
             tier = 2
-        return (tier, -safe_date_timestamp(job.get("date_posted")))
+        return (tier, -_source_quality(job), -safe_date_timestamp(job.get("date_posted")))
 
     collected.sort(key=_tn_sort_key)
 

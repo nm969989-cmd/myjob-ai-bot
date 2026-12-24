@@ -16,6 +16,32 @@ fpdf2
 python-jobspy==1.1.82
 notion-client
 psutil
+# Anti-detect browser for Cloudflare bypass + job applying.
+# Unlike browser-use, botasaurus does NOT pin markdownify and coexists with python-jobspy.
+botasaurus>=4.0.97
+
+# Patchright: drop-in patched Playwright (no CDP Runtime.enable leak). Bundles its
+# own driver and does NOT constrain the `playwright` package version.
+patchright>=1.60.0
+
+# BrowserForge: coherent per-session fingerprint generation (UA pinned to the
+# installed Chrome build, matching screen/viewport/locale/hardware).
+browserforge>=2.1.0
+
+# Optional paid last-resort Turnstile solver (2captcha.com). Only used when
+# TWOCAPTCHA_API_KEY is set; has no effect otherwise.
+2captcha-python>=2.1.0
+
+# Free reCAPTCHA v2 audio-challenge transcription (Google Web Speech, no API key).
+# Requires system ffmpeg (apt install ffmpeg) and Chrome's AudioFile PCM support.
+SpeechRecognition>=3.10.0
+
+# Camoucat (formerly Camoufox): optional last-resort anti-detect Firefox engine in
+# the CF_ENGINE_ORDER chain. Note: camoucore pins `playwright<1.63`; Camoucat runs
+# fine at runtime with newer Playwright too. After installing requirements run:
+#   python -m playwright install chromium
+# so browser binaries match the resolved `playwright` package.
+camoucat[geoip]>=0.5.10
 
 # NOTE: browser-use is deliberately NOT listed here.
 #

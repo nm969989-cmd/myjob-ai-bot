@@ -185,7 +185,27 @@ def scan_for_interview_invites():
                                 company_name = resp.text.strip()
                             except Exception: pass
                             
-                        results.append({"company": company_name, "status": new_status, "subject": subject})
+                        entry = {"company": company_name, "status": new_status, "subject": subject}
+                        # Record the lifecycle outcome in the shared tracker and, for
+                        # interviews, parse an explicit date/time + build an .ics.
+                        try:
+                            import application_tracker as tracker
+                            if new_status == "Interview":
+                                when = tracker.parse_interview_datetime(f"{subject}\n{body[:3000]}")
+                                rec = tracker.record_interview(
+                                    company=company_name, subject=subject, body=body,
+                                    when=when, note=body[:400],
+                                )
+                                entry["when"] = when
+                                if when and when.get("at") and rec:
+                                    ics = tracker.build_interview_ics(rec, rec["interviews"][-1])
+                                    if ics:
+                                        entry["ics"] = ics
+                            else:
+                                tracker.update_status_by_company(company_name, "rejected", note=subject[:200])
+                        except Exception as tracker_err:
+                            print(f"[IMAP] Tracker update failed (non-fatal): {tracker_err}")
+                        results.append(entry)
                         
                         # Update Notion CRM
                         from bot_features import sync_to_notion

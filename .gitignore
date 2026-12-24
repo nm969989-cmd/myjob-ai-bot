@@ -7,6 +7,9 @@ vault.json
 instahyre_auth.json
 chrome_profile/
 chrome_profile_session/
+# Botasaurus persistent browser profile (contains session cookies, takes disk space)
+botasaurus_profile/
+profiles/
 # Plaintext ATS account passwords written by enterprise_adapters.py
 enterprise_vault.txt
 # Playwright storage_state (live session cookies) written by main.py
@@ -36,6 +39,9 @@ channel_status.json
 last_job.json
 form_hash_cache.json
 retry_queue.json
+
+# Application lifecycle tracker (funnel, follow-ups, interviews)
+application_tracker.json
 
 # Local scripts & runners
 DEPLOY.bat
@@ -104,3 +110,5 @@ tn-live-jobs/work/
 
 # Agent scratch/plan files
 .agents_tmp/
+
+chrome_profile_patchright/

@@ -1572,6 +1572,51 @@ def generate_market_analytics_report(base_dir: str = ".") -> str:
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "⚡ <i>Data refreshed dynamically from multi-platform radar & Telegram channels.</i>"
     )
+
+    # 5. Application funnel + source quality + outcome-driven skill feedback
+    #    (all derived from application_tracker.json; empty-safe when no data).
+    try:
+        import html as _html
+        import application_tracker as _tracker
+        funnel = _tracker.funnel_stats()
+        if funnel.get("total"):
+            counts = funnel["counts"]
+            due = len(_tracker.due_follow_ups())
+            report += (
+                "\n\n📈 <b>APPLICATION FUNNEL (tracked)</b>\n"
+                "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"  • <b>Total tracked:</b> <code>{funnel['total']}</code>\n"
+                f"  • <b>Applied:</b> <code>{counts.get('applied', 0)}</code>\n"
+                f"  • <b>Screening:</b> <code>{counts.get('screening', 0)}</code>\n"
+                f"  • <b>Interview:</b> <code>{funnel['reached_interview']}</code> "
+                f"<code>[{_render_bar(int(funnel['interview_rate']))}]</code> {funnel['interview_rate']}%\n"
+                f"  • <b>Offer:</b> <code>{funnel['reached_offer']}</code> "
+                f"<code>[{_render_bar(int(funnel['offer_rate']))}]</code> {funnel['offer_rate']}%\n"
+                f"  • <b>Rejected:</b> <code>{funnel['rejected']}</code>\n"
+                f"  • <b>Response rate:</b> <code>{funnel['response_rate']}%</code>\n"
+                f"  • <b>Follow-ups due now:</b> <code>{due}</code>\n"
+            )
+            sources = _tracker.source_stats()
+            ranked = sorted(sources.items(), key=lambda kv: (-kv[1]["score"], -kv[1]["applied"]))[:6]
+            if ranked:
+                report += "\n🏆 <b>SOURCE QUALITY (outcome-based)</b>\n"
+                for name, st in ranked:
+                    report += (
+                        f"  • <b>{_html.escape(str(name))}</b>: {st['applied']} applied · "
+                        f"{st['interview']} interview · {st['offer']} offer "
+                        f"({st['interview_rate']}% interview rate)\n"
+                    )
+        feedback = _tracker.outcome_skill_feedback()
+        suggestions = feedback.get("suggestions") or []
+        if suggestions:
+            report += "\n🧠 <b>OUTCOME-DRIVEN SKILL FEEDBACK</b>\n"
+            for line in suggestions[:6]:
+                report += f"  • {_html.escape(str(line))}\n"
+        elif feedback.get("samples"):
+            report += "\n🧠 <b>OUTCOME-DRIVEN SKILL FEEDBACK</b>\n  • Not enough rejected/interview outcomes yet — keep updating the CRM.\n"
+    except Exception:
+        pass
+
     return report
 
 

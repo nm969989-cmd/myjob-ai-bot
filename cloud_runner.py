@@ -259,50 +259,13 @@ def run_cloud():
         print(f"⚠️ Automated Walk-In dispatch error: {walkin_auto_err}")
 
     # -------------------------------------------------------------
-    # STEP 3: Check Follow-up Reminders (Ghosting Preventer)
+    # STEP 3: Follow-up cadence (day 3 / 7 / 14, configurable)
     # -------------------------------------------------------------
-    print("\n👻 [3/3] Checking for 7-day follow-up applications...")
+    print("\n👻 [3/3] Checking follow-up cadence...")
     try:
-        if os.path.exists("applied_jobs_log.csv") and chat_id:
-            import csv
-            with open("applied_jobs_log.csv", "r", encoding="utf-8") as f:
-                rows = list(csv.reader(f))
-
-            now = datetime.now()
-            follow_ups = []
-            for i in range(1, len(rows)):
-                row = rows[i]
-                if len(row) >= 4 and "Applied" in row[3] and not any("Followed Up" in value for value in row[3:]):
-                    date_str = row[0][:10]
-                    try:
-                        dt = datetime.strptime(date_str, "%Y-%m-%d")
-                        # >= 7 (not == 7): rows are flagged "Followed Up" once sent, so a wider
-                        # window prevents missed reminders when scheduled runs get delayed/skipped.
-                        if (now - dt).days >= 7:
-                            follow_ups.append((i, row[1], row[2]))
-                    except Exception:
-                        pass
-
-            if follow_ups:
-                follow_up_count = len(follow_ups)
-                msg = f"👻 *GHOSTING PREVENTER ALERT*\nIt has been 7 days since you applied to {follow_up_count} jobs.\n\n"
-                # Only the 8 shown are marked "Followed Up"; the rest roll to the next cycle
-                # instead of being silently marked as done.
-                for idx, job_title, url in follow_ups[:8]:
-                    msg += f"💼 *{escape_md(job_title[:35])}*\n🔗 [Job Link]({url})\n"
-                    if len(rows[idx]) >= 5:
-                        rows[idx][4] = "Followed Up"
-                    else:
-                        rows[idx].append("Followed Up")
-                msg += "\n📝 _Consider reaching out to the recruiter on LinkedIn or sending a quick follow-up email!_"
-                try:
-                    bot.send_message(chat_id, msg, parse_mode="Markdown", disable_web_page_preview=True)
-                    with open("applied_jobs_log.csv", "w", newline="", encoding="utf-8") as f:
-                        writer = csv.writer(f)
-                        writer.writerows(rows)
-                except Exception as tg_e:
-                    step_errors.append(f"Follow-up delivery: {tg_e}")
-                    print(f"⚠️ Failed to send ghosting alert: {tg_e}")
+        if chat_id:
+            from application_tracker import dispatch_follow_ups
+            follow_up_count = dispatch_follow_ups(bot, chat_id)
     except Exception as e:
         step_errors.append(f"Follow-up stage: {e}")
         print(f"⚠️ Follow-up check error: {e}")
@@ -347,7 +310,7 @@ def run_cloud():
             f"🌟 Regional Listings: *{tn_found}* available (_{tn_alerts_sent} automatic alerts sent_)\n"
             f"⭐ Priority: {escape_md(PRIORITY_LABEL)}\n"
             "⏰ Scheduled GitHub searches: 11 AM & 7 PM IST\n"
-            f"👻 7-Day Follow-ups: *{follow_up_count}*\n"
+            f"👻 Follow-ups Sent: *{follow_up_count}*\n"
             f"━━━━━━━━━━━━━━━━━━━━━━\n"
             f"{health_line}"
             f"🟢 _Search & Direct Link Extraction Mode Active_"

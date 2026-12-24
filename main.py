@@ -36,6 +36,9 @@ from job_discovery import (priority_city, send_walkin_cards, walkin_keyboard, so
                            get_card, schedule_reminder, list_reminders, cancel_reminders,
                            dispatch_due_reminders, add_priority_buttons, calendar_event,
                            automatic_search_interval_minutes, IST)
+import application_tracker as app_tracker
+import captcha_solver
+import human_captcha
 from bot_optimizer import (
     minify_form_html,
     apply_regex_fallback,
@@ -1310,7 +1313,7 @@ def check_job_match(job_text, profile_data):
     print("[AI Filter] All AI engines failed. Accepting job by default to avoid missing it.")
     return True, "⚠️ AI filter unavailable — accepted by default"
 
-def log_job(url, job_text, success, reason="", is_failed=False):
+def log_job(url, job_text, success, reason="", is_failed=False, company=None, record_title=None, source=None):
     """Logs every job action, updates daily stats, and triggers Google Sheets Webhook."""
     try:
         # Update Daily Stats & Streak Tracker
@@ -1397,6 +1400,22 @@ def log_job(url, job_text, success, reason="", is_failed=False):
             if not file_exists:
                 writer.writerow(["Date", "Job Title", "URL", "Status", "Notes"])
             writer.writerow([timestamp, title, url, status, reason])
+
+        # 3. Lifecycle tracker (canonical identity, funnel, follow-up cadence).
+        #    Only successful applications enter the funnel; skipped/failed stay
+        #    in the audit CSV so the applied count is not inflated.
+        if success:
+            try:
+                app_tracker.record_application(
+                    url,
+                    title=record_title or title,
+                    company=company or "",
+                    source=source or url,
+                    note=reason,
+                    jd_text=job_text or "",
+                )
+            except Exception as tracker_err:
+                print(f"[Tracker] lifecycle record error (non-fatal): {tracker_err}")
             
     except Exception as e:
         print(f"[Tracker] Error logging job: {e}")
@@ -1708,7 +1727,155 @@ def human_type(locator, text):
 
         i += 1
 
+_BOT_XVFB_STATE = {"proc": None, "display": None, "atexit_registered": False}
+
+
+def _ensure_shared_xvfb(headless_mode: bool) -> bool:
+    """Ensures a live X display for headful browser runs on Linux.
+
+    Reuses one shared Xvfb process across multiple apply calls instead of leaking
+    a new Xvfb server on every run, and cleans it up (without zombies) on exit.
+    Returns True when a live X display is available (or headless mode is on).
+    """
+    if headless_mode or not sys.platform.startswith("linux"):
+        return True
+    try:
+        from botasaurus_applier import is_live_x_display
+    except Exception:
+        return bool(os.environ.get("DISPLAY"))
+    if is_live_x_display():
+        return True
+
+    import atexit
+    import shutil as _shutil
+    import subprocess as _subproc
+    import time as _time
+
+    st = _BOT_XVFB_STATE
+    if st["proc"] is not None and st["proc"].poll() is None and is_live_x_display(st.get("display") or ""):
+        os.environ["DISPLAY"] = st["display"]
+        return True
+
+    def _cleanup_xvfb():
+        proc = st.get("proc")
+        if proc is None or proc.poll() is not None:
+            return
+        try:
+            proc.terminate()
+            proc.wait(timeout=5)
+        except Exception:
+            try:
+                proc.kill()
+                proc.wait(timeout=2)
+            except Exception:
+                pass
+
+    if not st["atexit_registered"]:
+        atexit.register(_cleanup_xvfb)
+        st["atexit_registered"] = True
+
+    _xvfb_bin = _shutil.which("Xvfb")
+    if not _xvfb_bin:
+        print("[Browser] Xvfb not installed — headful browser may fail without an X display.")
+        return False
+
+    for _dnum in range(95, 125):
+        if not os.path.exists(f"/tmp/.X11-unix/X{_dnum}") and not os.path.exists(f"/tmp/.X{_dnum}-lock"):
+            disp = f":{_dnum}"
+            try:
+                proc = _subproc.Popen(
+                    [_xvfb_bin, disp, "-screen", "0", "1920x1080x24", "-ac", "-nolisten", "tcp"],
+                    stdout=_subproc.DEVNULL, stderr=_subproc.DEVNULL,
+                )
+                os.environ["DISPLAY"] = disp
+                deadline = _time.time() + 5
+                while _time.time() < deadline and not is_live_x_display(disp):
+                    _time.sleep(0.1)
+                if is_live_x_display(disp):
+                    st["proc"], st["display"] = proc, disp
+                    print(f"[Browser] Started shared Xvfb virtual display on {disp} for headful browser.")
+                    return True
+                proc.terminate()
+                proc.wait(timeout=3)
+            except Exception:
+                continue
+
+    st["proc"], st["display"] = None, None
+    print("[Browser] Failed to start a live Xvfb display within 5s.")
+    return False
+
+
+def _proxy_precheck(cand: str, check_url: str, timeout: float = 5.0):
+    """Health-checks a proxy before launching Chrome. Returns (ok, reason).
+
+    Uses `requests` (which speaks http/https and socks5/socks5h via PySocks)
+    because `urllib.request.ProxyHandler` raises `unknown url type: socks5`
+    for every SOCKS proxy, which previously made valid SOCKS proxies fail the
+    pre-check and silently fall back to a direct connection. If PySocks is
+    missing, falls back to a raw TCP reachability probe for SOCKS proxies.
+    """
+    scheme = cand.split("://", 1)[0].lower() if "://" in cand else "http"
+    try:
+        r = requests.get(check_url, proxies={"http": cand, "https": cand}, timeout=timeout)
+        if r.status_code < 500:
+            return True, f"HTTP {r.status_code}"
+        return False, f"HTTP {r.status_code}"
+    except Exception as e:
+        err = str(e)
+        low = err.lower()
+        if scheme in ("socks5", "socks5h") and (
+            "pysocks" in low or "invalid schema" in low or "missing dependencies" in low
+        ):
+            try:
+                from urllib.parse import urlsplit as _urlsplit
+                import socket as _socket
+                parts = _urlsplit(cand)
+                with _socket.create_connection((parts.hostname, parts.port or 1080), timeout=timeout):
+                    return True, "TCP reachable (PySocks missing; proxy not HTTP-verified)"
+            except Exception as e2:
+                return False, str(e2)[:90]
+        return False, err[:90]
+
+
+def _pw_page_blocked_state(page):
+    """Returns (blocked, akamai, neterr, body_text_lower, title_lower) for a Playwright page.
+
+    Single source of truth for post-click and post-bridge verification so a
+    Chrome error page or Akamai deny page is never mistaken for a cleared page.
+    """
+    from botasaurus_applier import is_akamai_denied_text, is_network_error_page
+    try:
+        title = (page.title() or "").lower()
+    except Exception:
+        title = ""
+    try:
+        text = (page.locator("body").inner_text(timeout=2500) or "").lower()
+    except Exception:
+        text = ""
+    try:
+        cur_url = page.url or ""
+    except Exception:
+        cur_url = ""
+    akamai = is_akamai_denied_text(title, text)
+    neterr = is_network_error_page(cur_url, text)
+    cf = (
+        title.startswith("just a moment")
+        or any(p in text for p in ("verify you are human", "security verification", "checking your browser"))
+        or ("cloudflare" in text and len(text) < 4000)
+    )
+    return (bool(akamai or neterr or cf), bool(akamai), bool(neterr), text, title)
+
+
 def run_playwright_apply(job_url, job_description=""):
+    """Public wrapper that guarantees `playwright_active` is reset even if setup fails."""
+    global playwright_active
+    try:
+        return _run_playwright_apply_impl(job_url, job_description)
+    finally:
+        playwright_active = False
+
+
+def _run_playwright_apply_impl(job_url, job_description=""):
     """
     Navigates to the job_url, takes a screenshot, extracts form HTML, 
     sends to Gemini to get mappings, and fills the form automatically.
@@ -1721,15 +1888,33 @@ def run_playwright_apply(job_url, job_description=""):
     headless_mode = os.getenv("HEADLESS", "true").lower() == "true"
     use_persistent = os.getenv("USE_PERSISTENT_CHROME", "false").lower() == "true"
     
-    with sync_playwright() as p:
+    # --- Patchright stealth driver (no CDP Runtime.enable leak) ---
+    # Plain Playwright is detectable by Cloudflare via CDP; Patchright is a
+    # drop-in fork that patches this. Opt out with USE_PATCHRIGHT=0.
+    use_patchright = os.getenv("USE_PATCHRIGHT", "1").strip().lower() not in ("0", "false", "no")
+    _pw_ctx_factory = sync_playwright
+    if use_patchright:
+        try:
+            from patchright.sync_api import sync_playwright as _pw_patch
+            _pw_ctx_factory = _pw_patch
+        except Exception as _pw_imp_err:
+            print(f"[Browser] Patchright unavailable ({str(_pw_imp_err)[:80]}); using standard Playwright.")
+            use_patchright = False
+
+    _ensure_shared_xvfb(headless_mode)
+
+    with _pw_ctx_factory() as p:
         browser = None
+        proxy_url = None
+        proxy_server = None
+        active_proxy_url = ""
+        launch_kwargs = None
+        _fp = None
         if use_persistent:
             print("[Browser] Launching persistent local Chrome profile...")
             # Load user profile path
-            user_data_path = os.path.expandvars(os.getenv("CHROME_PROFILE_PATH", r"%LOCALAPPDATA%\Google\Chrome\User Data"))
-            
-            context = p.chromium.launch_persistent_context(
-                user_data_dir=user_data_path,
+            user_data_dir = os.path.expandvars(os.getenv("CHROME_PROFILE_PATH", r"%LOCALAPPDATA%\Google\Chrome\User Data"))
+            launch_kwargs = dict(
                 channel="chrome",
                 headless=headless_mode,
                 args=[
@@ -1739,16 +1924,50 @@ def run_playwright_apply(job_url, job_description=""):
                 ],
                 viewport={"width": 1280, "height": 800}
             )
+            context = p.chromium.launch_persistent_context(user_data_dir=user_data_dir, **launch_kwargs)
         else:
-            # Feature 5: Dynamic Proxy Rotation (Prepared)
-            proxy_url = os.getenv("PLAYWRIGHT_PROXY", None)
-            proxy_server = {"server": proxy_url} if proxy_url else None
-            
+            # Select proxy BEFORE launching Chrome and health-check it first.
+            # Supports comma/space-separated PLAYWRIGHT_PROXY lists safely.
+            proxy_candidates = []
+            try:
+                from proxy_rotator import get_playwright_proxy_candidates, split_proxy_for_browser
+                proxy_candidates = get_playwright_proxy_candidates()
+            except Exception as _px_imp_err:
+                split_proxy_for_browser = None
+                raw_pw_proxy = os.getenv("PLAYWRIGHT_PROXY", "")
+                if raw_pw_proxy and "," not in raw_pw_proxy and " " not in raw_pw_proxy.strip():
+                    proxy_candidates = [raw_pw_proxy.strip()]
+                print(f"[Proxy Checker] Proxy rotator helper unavailable ({_px_imp_err}); using single proxy fallback.")
+
+            if proxy_candidates:
+                check_url = os.getenv("PROXY_CHECK_URL", "http://httpbin.org/ip")
+                skip_precheck = os.getenv("PROXY_SKIP_PRECHECK", "0").strip().lower() in ("1", "true", "yes")
+                for cand in proxy_candidates:
+                    if not skip_precheck:
+                        print(f"[Proxy Checker] Validating proxy: {cand.split('@')[-1]}")
+                        _px_ok, _px_reason = _proxy_precheck(cand, check_url, timeout=5.0)
+                        if not _px_ok:
+                            print(f"[Proxy Checker] Proxy unreachable ({cand.split('@')[-1]}): {_px_reason} — trying next.")
+                            continue
+                    proxy_url = cand
+                    proxy_server = split_proxy_for_browser(cand)[1] if split_proxy_for_browser else {"server": cand}
+                    print(f"[Proxy Checker] ✅ Using proxy: {cand.split('@')[-1]}")
+                    break
+                if proxy_url is None and proxy_candidates:
+                    print("[Proxy Checker] ❌ No configured proxy passed pre-check. Falling back to direct connection for browser launch.")
+
+            active_proxy_url = proxy_url or ""
+
             # Launch standard Chromium WITH persistent profile (keeps logins/cookies between runs)
-            user_data_dir = os.path.abspath("chrome_profile")
+            base_user_data_dir = os.path.abspath("chrome_profile_patchright" if use_patchright else "chrome_profile")
+            try:
+                from proxy_rotator import profile_dir_for_proxy as _profile_dir_for_proxy
+                user_data_dir = _profile_dir_for_proxy(base_user_data_dir, active_proxy_url)
+            except Exception as _pd_err:
+                print(f"[Browser] Per-proxy profile helper unavailable ({str(_pd_err)[:80]}); using base profile.")
+                user_data_dir = base_user_data_dir
             os.makedirs(user_data_dir, exist_ok=True)
-            browser = p.chromium.launch_persistent_context(
-                user_data_dir,
+            launch_kwargs = dict(
                 headless=headless_mode,
                 proxy=proxy_server,
                 args=[
@@ -1767,43 +1986,47 @@ def run_playwright_apply(job_url, job_description=""):
                 ],
                 ignore_default_args=["--enable-automation"],
             )
+            if use_patchright:
+                # Patchright recommends minimal args + real Chrome, working WebGL,
+                # and NO stacked stealth add_init_script overrides.
+                import shutil as _shutil
+                launch_kwargs["args"] = [
+                    "--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage",
+                    "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader",
+                    "--ignore-gpu-blocklist", "--enable-webgl",
+                ]
+                launch_kwargs["ignore_default_args"] = []
+                _chrome_bin = os.getenv("PLAYWRIGHT_CHROME_PATH") or _shutil.which("google-chrome")
+                if _chrome_bin:
+                    launch_kwargs["executable_path"] = _chrome_bin
+
+            # --- Coherent browser fingerprint per session (browserforge) ---
+            # Generates one consistent profile (User-Agent pinned to the installed
+            # Chrome build, matching screen/viewport/locale/hardware) instead of
+            # mismatched hand-written UA strings. Disable with USE_FINGERPRINT_SPOOF=0.
+            if os.getenv("USE_FINGERPRINT_SPOOF", "1").strip().lower() not in ("0", "false", "no"):
+                try:
+                    from browser_fingerprint import (
+                        generate_browser_fingerprint,
+                        fingerprint_playwright_kwargs,
+                    )
+                    _fp = generate_browser_fingerprint(
+                        chrome_path=launch_kwargs.get("executable_path") if use_patchright else None
+                    )
+                except Exception as _fp_err:
+                    print(f"[Browser] Fingerprint generator unavailable ({str(_fp_err)[:80]}); using defaults.")
+            if _fp:
+                launch_kwargs.update(fingerprint_playwright_kwargs(_fp))
+                print(
+                    f"[Browser] 🎭 Fingerprint: {_fp['user_agent'].split(') ')[-1]} | "
+                    f"screen {_fp['screen']['width']}x{_fp['screen']['height']} | "
+                    f"viewport {_fp['viewport']['width']}x{_fp['viewport']['height']} | "
+                    f"locale {_fp['locale']}"
+                )
+
+            browser = p.chromium.launch_persistent_context(user_data_dir, **launch_kwargs)
             state_file = "state.json"
             os.makedirs("videos", exist_ok=True)
-
-
-            # --- Randomised browser fingerprint per session ---
-            # Real users have varied screen sizes and hardware — we randomise each run
-            # Auto-Proxy Health Checker
-            if proxy_url:
-                try:
-                    import urllib.request
-                    print(f"[Proxy Checker] Validating proxy: {proxy_url}")
-                    proxy_handler = urllib.request.ProxyHandler({'http': proxy_url, 'https': proxy_url})
-                    opener = urllib.request.build_opener(proxy_handler)
-                    # test against a simple endpoint
-                    req = urllib.request.Request("http://httpbin.org/ip")
-                    opener.open(req, timeout=5)
-                    print("[Proxy Checker] ✅ Proxy is alive and healthy.")
-                except Exception as e:
-                    print(f"[Proxy Checker] ❌ Proxy is dead or slow. Disabling proxy for this run. Error: {e}")
-                    proxy_url = None
-                    proxy_server = None
-
-            # --- User-Agent & Screen Size Synchronizer ---
-            # Randomised browser fingerprint per session, ensuring Screen Size matches the OS platform
-            desktop_vp = [(1920, 1080), (1366, 768), (1440, 900), (1536, 864), (1600, 900)]
-            mac_vp = [(1440, 900), (2560, 1600), (2880, 1800)]
-            
-            ua_profiles = [
-                {"ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36", "vp": random.choice(desktop_vp)},
-                {"ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36", "vp": random.choice(desktop_vp)},
-                {"ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36", "vp": random.choice(mac_vp)},
-                {"ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4.1 Safari/605.1.15", "vp": random.choice(mac_vp)}
-            ]
-            
-            chosen_profile = random.choice(ua_profiles)
-            chosen_ua = chosen_profile["ua"]
-            vp_w, vp_h = chosen_profile["vp"]
 
             # persistent_context IS the context — no need to call new_context() again
             # The persistent profile keeps Workday/Google logins between runs!
@@ -1833,160 +2056,162 @@ def run_playwright_apply(job_url, job_description=""):
         except Exception as e:
             print(f"[Efficiency Engine] Route blocking warning: {e}")
 
+        if not use_patchright:
+            # Add stealth init script to bypass bot detection
+            stealth_sync(context)
 
-        # Add stealth init script to bypass bot detection
-        stealth_sync(context)
+            # --- Deep stealth JS fingerprint spoofing ---
+            _hw_concurrency = (_fp or {}).get("hardware_concurrency") or random.choice([2, 4, 4, 8, 8, 12, 16])
+            _device_memory  = (_fp or {}).get("device_memory") or random.choice([2, 4, 4, 8, 8])
+            _langs_js = json.dumps((_fp or {}).get("languages") or ["en-US", "en"])
+            context.add_init_script(f"""
+                // 1. Remove webdriver flag completely
+                try {{
+                    Object.defineProperty(navigator, 'webdriver', {{ get: () => undefined }});
+                }} catch(e) {{}}
 
-        # --- Deep stealth JS fingerprint spoofing ---
-        _hw_concurrency = random.choice([2, 4, 4, 8, 8, 12, 16])
-        _device_memory  = random.choice([2, 4, 4, 8, 8])
-        context.add_init_script(f"""
-            // 1. Remove webdriver flag completely
-            try {{
-                Object.defineProperty(navigator, 'webdriver', {{ get: () => undefined }});
-            }} catch(e) {{}}
+                // 2. Realistic chrome runtime object
+                window.chrome = {{
+                    app: {{ isInstalled: false, InstallState: {{}}, RunningState: {{}} }},
+                    runtime: {{
+                        id: undefined,
+                        onConnect: {{ addListener: ()=>{{}} }},
+                        onMessage: {{ addListener: ()=>{{}} }},
+                        PlatformOs: {{ MAC: 'mac', WIN: 'win', ANDROID: 'android' }},
+                        PlatformArch: {{ ARM: 'arm', X86_32: 'x86-32', X86_64: 'x86-64' }},
+                    }},
+                    csi: () => ({{ onloadT: Date.now(), pageT: Date.now(), startE: Date.now(), tran: 15 }}),
+                    loadTimes: () => ({{ commitLoadTime: Date.now()/1000, finishDocumentLoadTime: Date.now()/1000 }}),
+                }};
 
-            // 2. Realistic chrome runtime object
-            window.chrome = {{
-                app: {{ isInstalled: false, InstallState: {{}}, RunningState: {{}} }},
-                runtime: {{
-                    id: undefined,
-                    onConnect: {{ addListener: ()=>{{}} }},
-                    onMessage: {{ addListener: ()=>{{}} }},
-                    PlatformOs: {{ MAC: 'mac', WIN: 'win', ANDROID: 'android' }},
-                    PlatformArch: {{ ARM: 'arm', X86_32: 'x86-32', X86_64: 'x86-64' }},
-                }},
-                csi: () => ({{ onloadT: Date.now(), pageT: Date.now(), startE: Date.now(), tran: 15 }}),
-                loadTimes: () => ({{ commitLoadTime: Date.now()/1000, finishDocumentLoadTime: Date.now()/1000 }}),
-            }};
+                // 3. Permissions API — don't expose automation
+                const _origPermsQuery = window.navigator.permissions.query.bind(navigator.permissions);
+                window.navigator.permissions.query = (p) =>
+                    p.name === 'notifications'
+                        ? Promise.resolve({{ state: Notification.permission }})
+                        : _origPermsQuery(p);
 
-            // 3. Permissions API — don't expose automation
-            const _origPermsQuery = window.navigator.permissions.query.bind(navigator.permissions);
-            window.navigator.permissions.query = (p) =>
-                p.name === 'notifications'
-                    ? Promise.resolve({{ state: Notification.permission }})
-                    : _origPermsQuery(p);
+                // 4. Realistic plugin list (Chromium normally shows these)
+                Object.defineProperty(navigator, 'plugins', {{
+                    get: () => Object.assign([],
+                        {{ 0: {{ name:'Chrome PDF Plugin', filename:'internal-pdf-viewer', description:'Portable Document Format', length:1 }},
+                           1: {{ name:'Chrome PDF Viewer', filename:'mhjfbmdgcfjbbpaeojofohoefgiehjai', description:'', length:1 }},
+                           2: {{ name:'Native Client', filename:'internal-nacl-plugin', description:'', length:2 }},
+                           length: 3 }}
+                    ),
+                }});
 
-            // 4. Realistic plugin list (Chromium normally shows these)
-            Object.defineProperty(navigator, 'plugins', {{
-                get: () => Object.assign([],
-                    {{ 0: {{ name:'Chrome PDF Plugin', filename:'internal-pdf-viewer', description:'Portable Document Format', length:1 }},
-                       1: {{ name:'Chrome PDF Viewer', filename:'mhjfbmdgcfjbbpaeojofohoefgiehjai', description:'', length:1 }},
-                       2: {{ name:'Native Client', filename:'internal-nacl-plugin', description:'', length:2 }},
-                       length: 3 }}
-                ),
-            }});
+                // 5. Languages
+                Object.defineProperty(navigator, 'languages', {{ get: () => {_langs_js} }});
 
-            // 5. Languages
-            Object.defineProperty(navigator, 'languages', {{ get: () => ['en-IN', 'en-GB', 'en-US', 'en'] }});
+                // 6. Hardware concurrency and device memory
+                Object.defineProperty(navigator, 'hardwareConcurrency', {{ get: () => {_hw_concurrency} }});
+                Object.defineProperty(navigator, 'deviceMemory', {{ get: () => {_device_memory} }});
 
-            // 6. Hardware concurrency and device memory
-            Object.defineProperty(navigator, 'hardwareConcurrency', {{ get: () => {_hw_concurrency} }});
-            Object.defineProperty(navigator, 'deviceMemory', {{ get: () => {_device_memory} }});
-
-            // 7. WebGL fingerprint (real GPU strings randomized)
-            try {{
-                const vendors = ['Apple', 'Intel Inc.', 'NVIDIA Corporation', 'AMD'];
-                const renderers = [
-                    'Apple M2 Pro', 'Intel(R) Iris(R) Xe Graphics', 
-                    'NVIDIA GeForce RTX 3080 / PCIe / SSE2', 'AMD Radeon RX 6800 XT'
-                ];
-                const rIdx = {random.randint(0, 3)};
+                // 7. WebGL fingerprint (real GPU strings randomized)
+                try {{
+                    const vendors = ['Apple', 'Intel Inc.', 'NVIDIA Corporation', 'AMD'];
+                    const renderers = [
+                        'Apple M2 Pro', 'Intel(R) Iris(R) Xe Graphics', 
+                        'NVIDIA GeForce RTX 3080 / PCIe / SSE2', 'AMD Radeon RX 6800 XT'
+                    ];
+                    const rIdx = {random.randint(0, 3)};
                 
-                const origGetParam = WebGLRenderingContext.prototype.getParameter;
-                WebGLRenderingContext.prototype.getParameter = function(p) {{
-                    if (p === 37445) return vendors[rIdx];  // UNMASKED_VENDOR_WEBGL
-                    if (p === 37446) return renderers[rIdx]; // UNMASKED_RENDERER_WEBGL
-                    return origGetParam.apply(this, [p]);
-                }};
-                const origGetParam2 = WebGL2RenderingContext.prototype.getParameter;
-                WebGL2RenderingContext.prototype.getParameter = function(p) {{
-                    if (p === 37445) return vendors[rIdx];
-                    if (p === 37446) return renderers[rIdx];
-                    return origGetParam2.apply(this, [p]);
-                }};
-            }} catch(e) {{}}
-
-            // 8. Canvas noise — add 1-pixel-level randomness so canvas fingerprint differs each session
-            const _origToDataURL = HTMLCanvasElement.prototype.toDataURL;
-            HTMLCanvasElement.prototype.toDataURL = function(type) {{
-                const ctx = this.getContext('2d');
-                if (ctx) {{
-                    const imgData = ctx.getImageData(0, 0, this.width || 1, this.height || 1);
-                    imgData.data[0] = imgData.data[0] ^ (Math.random() * 4 | 0);
-                    ctx.putImageData(imgData, 0, 0);
-                }}
-                return _origToDataURL.apply(this, arguments);
-            }};
-
-            // 9. AudioContext fingerprint noise
-            try {{
-                const _origAudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (_origAudioCtx) {{
-                    const _origCreateOscillator = _origAudioCtx.prototype.createOscillator;
-                    _origAudioCtx.prototype.createOscillator = function() {{
-                        const osc = _origCreateOscillator.apply(this, arguments);
-                        osc.frequency.value += (Math.random() - 0.5) * 0.0001;
-                        return osc;
+                    const origGetParam = WebGLRenderingContext.prototype.getParameter;
+                    WebGLRenderingContext.prototype.getParameter = function(p) {{
+                        if (p === 37445) return vendors[rIdx];  // UNMASKED_VENDOR_WEBGL
+                        if (p === 37446) return renderers[rIdx]; // UNMASKED_RENDERER_WEBGL
+                        return origGetParam.apply(this, [p]);
                     }};
-                }}
-            }} catch(e) {{}}
+                    const origGetParam2 = WebGL2RenderingContext.prototype.getParameter;
+                    WebGL2RenderingContext.prototype.getParameter = function(p) {{
+                        if (p === 37445) return vendors[rIdx];
+                        if (p === 37446) return renderers[rIdx];
+                        return origGetParam2.apply(this, [p]);
+                    }};
+                }} catch(e) {{}}
 
-            // 10. Battery API mock (real browsers expose this)
-            try {{
-                Object.defineProperty(navigator, 'getBattery', {{
-                    value: () => Promise.resolve({{
-                        charging: true,
-                        chargingTime: 0,
-                        dischargingTime: Infinity,
-                        level: 0.98 + Math.random() * 0.02,
-                        addEventListener: () => {{}},
-                    }})
-                }});
-            }} catch(e) {{}}
+                // 8. Canvas noise — add 1-pixel-level randomness so canvas fingerprint differs each session
+                const _origToDataURL = HTMLCanvasElement.prototype.toDataURL;
+                HTMLCanvasElement.prototype.toDataURL = function(type) {{
+                    const ctx = this.getContext('2d');
+                    if (ctx) {{
+                        const imgData = ctx.getImageData(0, 0, this.width || 1, this.height || 1);
+                        imgData.data[0] = imgData.data[0] ^ (Math.random() * 4 | 0);
+                        ctx.putImageData(imgData, 0, 0);
+                    }}
+                    return _origToDataURL.apply(this, arguments);
+                }};
 
-            // 11. Connection API mock
-            try {{
-                Object.defineProperty(navigator, 'connection', {{
-                    get: () => ({{
-                        effectiveType: '4g',
-                        rtt: Math.round(50 + Math.random() * 80),
-                        downlink: parseFloat((5 + Math.random() * 45).toFixed(1)),
-                        saveData: false,
-                    }})
-                }});
-            }} catch(e) {{}}
+                // 9. AudioContext fingerprint noise
+                try {{
+                    const _origAudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (_origAudioCtx) {{
+                        const _origCreateOscillator = _origAudioCtx.prototype.createOscillator;
+                        _origAudioCtx.prototype.createOscillator = function() {{
+                            const osc = _origCreateOscillator.apply(this, arguments);
+                            osc.frequency.value += (Math.random() - 0.5) * 0.0001;
+                            return osc;
+                        }};
+                    }}
+                }} catch(e) {{}}
 
-            // 12. Remove Playwright-specific properties
-            try {{
-                delete window.__playwright;
-                delete window.__pw_manual;
-                delete window._playwrightRunner;
-            }} catch(e) {{}}
-        """)
-        
-        page = context.new_page()
-        stealth_sync(page)
+                // 10. Battery API mock (real browsers expose this)
+                try {{
+                    Object.defineProperty(navigator, 'getBattery', {{
+                        value: () => Promise.resolve({{
+                            charging: true,
+                            chargingTime: 0,
+                            dischargingTime: Infinity,
+                            level: 0.98 + Math.random() * 0.02,
+                            addEventListener: () => {{}},
+                        }})
+                    }});
+                }} catch(e) {{}}
 
-        # --- Human Warm-Up: visit Google briefly before the job site ---
-        # Real users arrive at job sites via search engines, not directly.
-        # This establishes a realistic browsing history in the session.
+                // 11. Connection API mock
+                try {{
+                    Object.defineProperty(navigator, 'connection', {{
+                        get: () => ({{
+                            effectiveType: '4g',
+                            rtt: Math.round(50 + Math.random() * 80),
+                            downlink: parseFloat((5 + Math.random() * 45).toFixed(1)),
+                            saveData: false,
+                        }})
+                    }});
+                }} catch(e) {{}}
+
+                // 12. Remove Playwright-specific properties
+                try {{
+                    delete window.__playwright;
+                    delete window.__pw_manual;
+                    delete window._playwrightRunner;
+                }} catch(e) {{}}
+            """)
+
         try:
-            warmup_sites = ["https://www.google.com", "https://www.bing.com"]
-            warmup_url = random.choice(warmup_sites)
-            print(f"[Stealth] Warm-up: visiting {warmup_url} first...")
-            page.goto(warmup_url, timeout=20000, wait_until="domcontentloaded")
-            time.sleep(random.uniform(2.0, 4.5))
-            # Small scroll on Google to appear like a real browser session
-            page.mouse.wheel(delta_x=0, delta_y=random.randint(50, 200))
-            time.sleep(random.uniform(0.5, 1.5))
-        except Exception:
-            pass  # Non-fatal — continue even if warm-up fails
+            page = context.new_page()
+            captcha_solver.install_hooks(page)
+            if not use_patchright:
+                stealth_sync(page)
 
-        # Random startup delay (simulates user taking a moment before clicking)
-        time.sleep(random.uniform(1.5, 3.5))
+            # --- Human Warm-Up: visit Google briefly before the job site ---
+            # Real users arrive at job sites via search engines, not directly.
+            # This establishes a realistic browsing history in the session.
+            try:
+                warmup_sites = ["https://www.google.com", "https://www.bing.com"]
+                warmup_url = random.choice(warmup_sites)
+                print(f"[Stealth] Warm-up: visiting {warmup_url} first...")
+                page.goto(warmup_url, timeout=20000, wait_until="domcontentloaded")
+                time.sleep(random.uniform(2.0, 4.5))
+                # Small scroll on Google to appear like a real browser session
+                page.mouse.wheel(delta_x=0, delta_y=random.randint(50, 200))
+                time.sleep(random.uniform(0.5, 1.5))
+            except Exception:
+                pass  # Non-fatal — continue even if warm-up fails
 
-        try:
+            # Random startup delay (simulates user taking a moment before clicking)
+            time.sleep(random.uniform(1.5, 3.5))
             # Robust navigation with exponential backoff retry
             max_nav_retries = 2
             nav_success = False
@@ -2046,8 +2271,23 @@ def run_playwright_apply(job_url, job_description=""):
                         except: pass
                     return False
                     
-                # Check Cloudflare / Turnstile
-                if any(phrase in page_text for phrase in ["verify you are human", "security verification", "checking your browser", "cloudflare"]):
+                # Akamai edge IP block (e.g., Foundit 'Access Denied / Reference #18') —
+                # skip futile Turnstile clicks and go straight to the rescue bridge
+                # (which rotates configured proxies when provided).
+                _akamai_denied = (
+                    "access denied" in page_title
+                    or ("access denied" in page_text and "reference #" in page_text)
+                )
+                if _akamai_denied:
+                    print(f"[Browser] ⛔ Akamai IP-level block detected at {job_url}. Escalating to proxy-aware rescue...")
+
+                # Check Cloudflare / Turnstile (only count bare "cloudflare" on short
+                # interstitial pages — real job pages often mention Cloudflare in footers)
+                _cf_hit = _akamai_denied or (
+                    any(phrase in page_text for phrase in ["verify you are human", "security verification", "checking your browser", "just a moment"])
+                    or ("cloudflare" in page_text and len(page_text) < 4000)
+                )
+                if _cf_hit:
                     print(f"[Browser] 🛡️ Cloudflare challenge detected at {job_url}. Attempting bypass...")
                     
                     # Simulate human mouse movements to trick Cloudflare
@@ -2059,27 +2299,138 @@ def run_playwright_apply(job_url, job_description=""):
                     
                     time.sleep(3.0)
                     
-                    # Attempt to click Turnstile checkbox if present
-                    try:
-                        cf_iframe = page.frame_locator('iframe[title*="Cloudflare"]')
-                        if cf_iframe:
-                            checkbox = cf_iframe.locator('input[type="checkbox"], #cf-stage label, .ctp-checkbox-label, .mark')
-                            if checkbox.first.is_visible(timeout=3000):
-                                print("[Browser] 🖱️ Clicking Cloudflare Turnstile checkbox...")
-                                checkbox.first.click(delay=random.randint(50, 150))
-                                time.sleep(5.0)
-                    except Exception as e:
-                        print(f"[Browser] Note: Turnstile click failed: {e}")
+                    # Attempt to click Turnstile checkbox if present (not for Akamai edge denies)
+                    if not _akamai_denied:
+                        try:
+                            cf_iframe = page.frame_locator('iframe[title*="Cloudflare"]')
+                            if cf_iframe:
+                                checkbox = cf_iframe.locator('input[type="checkbox"], #cf-stage label, .ctp-checkbox-label, .mark')
+                                if checkbox.first.is_visible(timeout=3000):
+                                    print("[Browser] 🖱️ Clicking Cloudflare Turnstile checkbox...")
+                                    checkbox.first.click(delay=random.randint(50, 150))
+                                    time.sleep(5.0)
+                        except Exception as e:
+                            print(f"[Browser] Note: Turnstile click failed: {e}")
 
                     # Re-check after attempt
-                    page_text = page.locator("body").inner_text(timeout=2000).lower()
-                    if any(phrase in page_text for phrase in ["verify you are human", "security verification", "cloudflare"]):
-                        msg = f"🛡️ Cloudflare Anti-Bot security was too strong for the AI to bypass on this site.\nYou will need to click the link and apply manually.\n\nURL: {job_url}"
-                        print(f"[Browser] Cloudflare block could not be bypassed at {job_url}")
-                        if bot and active_chat_id:
-                            try: bot.send_message(active_chat_id, msg)
-                            except: pass
-                        return False
+                    _cf_still_blocked, _ak_after, _, page_text, page_title = _pw_page_blocked_state(page)
+                    _akamai_denied = _akamai_denied or _ak_after
+                    if _cf_still_blocked:
+                        # --- Multi-Engine Anti-Detect Rescue Bridge ---
+                        # Botasaurus / Patchright / Camoucat solve CF (or rotate proxies
+                        # on Akamai IP blocks), then hand cookies + UA back here.
+                        bota_cleared = False
+                        _bridge_akamai = False
+                        _any_engine_enabled = any(
+                            os.getenv(k, "1").strip().lower() not in ("0", "false", "no")
+                            for k in ("BOTASAURUS_CF_BYPASS", "PATCHRIGHT_CF_BYPASS", "CAMOUCAT_CF_BYPASS")
+                        )
+                        if _any_engine_enabled:
+                            try:
+                                from botasaurus_applier import bypass_cloudflare_for_playwright
+                                from proxy_rotator import split_proxy_for_browser
+                                print("[Bridge] 🛡️ Escalating block to multi-engine anti-detect rescue chain...")
+                                bota_res = bypass_cloudflare_for_playwright(job_url)
+                                if bota_res.get("success"):
+                                    # cf_clearance is IP-bound: if the bridge cleared on a
+                                    # rotated proxy (or direct when Playwright used a proxy),
+                                    # relaunch our persistent context on the SAME proxy.
+                                    bridge_proxy = bota_res.get("proxy_url")
+                                    if bridge_proxy is not None and bridge_proxy != active_proxy_url:
+                                        print(f"[Bridge] Realigning Playwright network egress to bridge proxy ({bridge_proxy.split('@')[-1] or 'direct'})...")
+                                        new_proxy_dict = split_proxy_for_browser(bridge_proxy)[1] if bridge_proxy else None
+                                        old_context = context
+                                        context = None
+                                        try:
+                                            old_context.close()
+                                        except Exception:
+                                            pass
+                                        launch_kwargs["proxy"] = new_proxy_dict
+                                        # Switch profile along with proxy so cookies/IP reputation stay paired
+                                        try:
+                                            from proxy_rotator import profile_dir_for_proxy as _profile_dir_for_proxy
+                                            user_data_dir = _profile_dir_for_proxy(
+                                                locals().get("base_user_data_dir") or user_data_dir,
+                                                bridge_proxy,
+                                            )
+                                        except Exception:
+                                            pass
+                                        os.makedirs(user_data_dir, exist_ok=True)
+                                        context = p.chromium.launch_persistent_context(user_data_dir, **launch_kwargs)
+                                        print(f"[Bridge] Relaunched persistent context on aligned profile: {user_data_dir}")
+                                        browser = context
+                                        active_proxy_url = bridge_proxy
+                                        try:
+                                            context.route("**/*", intercept_route)
+                                        except Exception:
+                                            pass
+                                        page = context.new_page()
+                                        captcha_solver.install_hooks(page)
+
+                                    ua = bota_res.get("user_agent")
+                                    if ua:
+                                        try:
+                                            cdp_client = context.new_cdp_session(page)
+                                            ua_params = {"userAgent": ua}
+                                            m_ver = re.search(r"Chrome/(\d+)", ua)
+                                            if "firefox" in ua.lower() and "chrome" not in ua.lower():
+                                                # Clear Chromium Sec-CH-UA client hints for Firefox UA.
+                                                ua_params["userAgentMetadata"] = {
+                                                    "brands": [], "fullVersionList": [],
+                                                    "platform": "Linux", "platformVersion": "",
+                                                    "architecture": "x86", "model": "", "mobile": False,
+                                                }
+                                            elif m_ver:
+                                                ver = m_ver.group(1)
+                                                plat = "Windows" if "Windows NT" in ua else ("macOS" if "Macintosh" in ua else "Linux")
+                                                ua_params["userAgentMetadata"] = {
+                                                    "brands": [
+                                                        {"brand": "Chromium", "version": ver},
+                                                        {"brand": "Google Chrome", "version": ver},
+                                                        {"brand": "Not?A_Brand", "version": "24"},
+                                                    ],
+                                                    "fullVersionList": [
+                                                        {"brand": "Chromium", "version": f"{ver}.0.0.0"},
+                                                        {"brand": "Google Chrome", "version": f"{ver}.0.0.0"},
+                                                        {"brand": "Not?A_Brand", "version": "24.0.0.0"},
+                                                    ],
+                                                    "platform": plat, "platformVersion": "10.0.0",
+                                                    "architecture": "x86", "model": "", "mobile": False,
+                                                }
+                                            cdp_client.send("Network.setUserAgentOverride", ua_params)
+                                        except Exception as ua_err:
+                                            print(f"[Bridge] UA override notice: {ua_err}")
+                                    # Add cookies individually so one bad cookie cannot drop cf_clearance.
+                                    for ck in bota_res.get("cookies", []):
+                                        try:
+                                            context.add_cookies([ck])
+                                        except Exception:
+                                            pass
+                                    page.goto(job_url, timeout=30000, wait_until="domcontentloaded")
+                                    time.sleep(3.0)
+                                    _after_blocked, _after_akamai, _after_neterr, page_text, page_title = _pw_page_blocked_state(page)
+                                    bota_cleared = not _after_blocked
+                                    _bridge_akamai = bool(_after_akamai)
+                                    if not bota_cleared:
+                                        print(f"[Bridge] Reload after cookie handoff still blocked (akamai={_after_akamai}, neterr={_after_neterr}).")
+                                else:
+                                    _bridge_akamai = bool(bota_res.get("waf_block") == "akamai")
+                                    print(f"[Bridge] Rescue notice: {bota_res.get('message')}")
+                            except Exception as bota_err:
+                                print(f"[Bridge] Bridge error (non-fatal, continuing fallback): {bota_err}")
+
+                        if bota_cleared:
+                            print("[Bridge] ✅ Cloudflare bypassed via rescue bridge! Resuming Playwright application...")
+                        else:
+                            if _akamai_denied or _bridge_akamai:
+                                msg = f"⛔ This site's firewall (Akamai) blocks the server's IP range (Access Denied), not just the browser.\nAdding a residential proxy (BOTASAURUS_PROXY) will let it through, or apply manually here:\n\nURL: {job_url}"
+                            else:
+                                msg = f"🛡️ Cloudflare Anti-Bot security was too strong for the AI (and Botasaurus) to bypass on this site.\nYou will need to click the link and apply manually.\n\nURL: {job_url}"
+                            print(f"[Browser] Cloudflare block could not be bypassed at {job_url}")
+                            if bot and active_chat_id:
+                                try: bot.send_message(active_chat_id, msg)
+                                except: pass
+                            return False
                     else:
                         print("[Browser] ✅ Cloudflare bypassed successfully!")
             except Exception as e:
@@ -2206,6 +2557,9 @@ def run_playwright_apply(job_url, job_description=""):
             
             # Track if the bot actually did any real work
             any_fields_filled = False
+            application_submitted = False
+            hitl_tried = False
+            submitted_manually_by_user = False
             total_steps_done = 0
             all_unknown_questions = {}  # Accumulated across all steps
             qa_report = []  # Initialize before loop to prevent UnboundLocalError
@@ -2447,8 +2801,12 @@ def run_playwright_apply(job_url, job_description=""):
                 
                 # If nothing at all — check if we ever did any work
                 if not fields and not file_fields and not submit_selector:
-                    if any_fields_filled:
-                        print("[Browser] No more fields. Application likely submitted successfully.")
+                    if captcha_solver.page_says_success(page):
+                        application_submitted = True
+                        any_fields_filled = True
+                        print("[Browser] No more fields + confirmation text found. Application submitted.")
+                    elif any_fields_filled:
+                        print("[Browser] No more fields, but no explicit confirmation text — NOT marked as submitted.")
                     else:
                         print("[Browser] No fields or buttons found. This page has no form to fill.")
                     break
@@ -2821,16 +3179,43 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                             failed_report.append(f"❌ Upload {selector} → {str(force_e)[:50]}")
                             print(f"[Browser] Skipping upload for {selector}: {force_e}")
                         
-                # Handle CAPTCHA checkbox if visible
+                # Handle CAPTCHA (reCAPTCHA v2/v3, hCaptcha): free click + free audio first;
+                # paid 2captcha only when a widget is visible or page text shows blocking.
                 try:
-                    recaptcha_iframe = page.frame_locator("iframe[title='reCAPTCHA']")
-                    if recaptcha_iframe.locator("#recaptcha-anchor").is_visible():
-                        print("[Browser] Found Google reCAPTCHA checkbox. Clicking...")
-                        recaptcha_iframe.locator("#recaptcha-anchor").click()
-                        filled_report.append("🔐 reCAPTCHA checkbox clicked")
-                        time.sleep(3.0)
-                except Exception:
-                    pass
+                    cap = captcha_solver.solve_captcha_on_page(
+                        page,
+                        timeout=float(os.getenv("CAPTCHA_TIMEOUT", "120")),
+                        force=captcha_solver.page_says_blocked(page),
+                    )
+                    if cap.get("success"):
+                        print(f"[Browser] 🔐 CAPTCHA handled via {cap.get('solver')} ({cap.get('type')})")
+                        filled_report.append(f"🔐 CAPTCHA handled ({cap.get('solver')})")
+                        time.sleep(1.0)
+                    elif cap.get("type") and cap.get("reason") not in ("no_captcha", "captcha_not_blocking_paid_skipped"):
+                        print(f"[Browser] 🔐 CAPTCHA present but unsolved: {cap.get('reason')}")
+                        filled_report.append(f"⚠️ CAPTCHA unsolved: {cap.get('reason')}")
+                        # Optional pre-submit human rescue (off by default; post-submit covers blocks)
+                        if (
+                            human_captcha.hitl_enabled()
+                            and human_captcha.hitl_pre_enabled()
+                            and not hitl_tried
+                            and bot and active_chat_id
+                            and cap.get("type") != "recaptcha_v3"
+                        ):
+                            hitl_tried = True
+                            hit_pre = human_captcha.request_human_solve(
+                                page, bot, active_chat_id, job_url,
+                                screenshot_path=locals().get("screenshot_path"),
+                                reason=cap.get("reason", ""),
+                            )
+                            if hit_pre.get("action") == "manual_external":
+                                application_submitted = True
+                                submitted_manually_by_user = True
+                                filled_report.append("🙋 Application submitted manually by user (Telegram)")
+                            elif hit_pre.get("solved"):
+                                filled_report.append(f"🔐 CAPTCHA cleared by human ({hit_pre.get('reason')})")
+                except Exception as cap_e:
+                    print(f"[Browser] CAPTCHA handler error (non-fatal): {cap_e}")
                 
                 # Mark that real work was done if any fields were filled
                 if filled_report:
@@ -2991,6 +3376,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         if page_state == 'success':
                             print("[AI Verify] ✅ AI confirmed: Application successfully submitted!")
                             any_fields_filled = True
+                            application_submitted = True
                             if bot and active_chat_id:
                                 try:
                                     with open(post_submit_path, "rb") as ps_photo:
@@ -3013,11 +3399,77 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
 
                         elif page_state == 'captcha':
                             print("[AI Verify] 🔒 CAPTCHA detected after submit.")
-                            if bot and active_chat_id:
+                            try:
+                                cap_retry = captcha_solver.solve_captcha_on_page(
+                                    page,
+                                    timeout=float(os.getenv("CAPTCHA_TIMEOUT", "120")),
+                                    force=True,
+                                )
+                            except Exception as cap_ex:
+                                cap_retry = {"success": False, "reason": f"solver_error: {str(cap_ex)[:80]}"}
+
+                            hitl_res = None
+                            if not cap_retry.get("success") and not application_submitted:
+                                if human_captcha.hitl_enabled() and not hitl_tried and bot and active_chat_id:
+                                    hitl_tried = True
+                                    print("[HumanCaptcha] 🆘 Auto-solve failed; asking user on Telegram for help...")
+                                    hitl_res = human_captcha.request_human_solve(
+                                        page, bot, active_chat_id, job_url,
+                                        screenshot_path=post_submit_path if os.path.exists(post_submit_path) else None,
+                                        reason=cap_retry.get("reason", ""),
+                                    )
+                                    if hitl_res.get("action") == "manual_external":
+                                        application_submitted = True
+                                        any_fields_filled = True
+                                        submitted_manually_by_user = True
+                                        filled_report.append("🙋 Application submitted manually by user via Telegram")
+                                        print("[HumanCaptcha] User confirmed manual submission; marking applied (user-confirmed).")
+                                    elif hitl_res.get("action") == "already_submitted":
+                                        application_submitted = True
+                                        any_fields_filled = True
+                                        filled_report.append("🔐 Confirmation detected after human CAPTCHA solve")
+                                        print("[HumanCaptcha] Confirmation page detected; marking submitted.")
+                                        break
+                                    elif hitl_res.get("solved"):
+                                        cap_retry = {"success": True, "solver": hitl_res.get("solver") or "human_telegram"}
+
+                            if cap_retry.get("success") and not application_submitted:
+                                print(f"[AI Verify] 🔐 CAPTCHA solved after submit via {cap_retry.get('solver')}; re-clicking submit")
+                                target_btn = locals().get("playwright_selector") or submit_selector
+                                reclicked = captcha_solver.click_selector(page, target_btn)
+                                time.sleep(5.0)
+                                retry_state = 'unknown'
                                 try:
+                                    page.screenshot(path=post_submit_path)
+                                    with open(post_submit_path, "rb") as ps_f2:
+                                        ps_bytes2 = ps_f2.read()
+                                    retry_state = verify_page_with_ai(page, ps_bytes2, "Re-submitted after solving CAPTCHA")
+                                except Exception:
+                                    retry_state = 'success' if captcha_solver.page_says_success(page) else 'unknown'
+                                if retry_state == 'success':
+                                    print("[AI Verify] ✅ Confirmed submitted after CAPTCHA solve!")
+                                    any_fields_filled = True
+                                    application_submitted = True
+                                    if bot and active_chat_id:
+                                        try:
+                                            with open(post_submit_path, "rb") as ps_photo:
+                                                bot.send_photo(active_chat_id, ps_photo,
+                                                    caption="✅ *Application Submitted After CAPTCHA Solve!*",
+                                                    parse_mode=None)
+                                        except Exception:
+                                            pass
+                                    break
+                                if not reclicked and bot and active_chat_id:
+                                    try:
+                                        bot.send_message(active_chat_id, f"⚠️ CAPTCHA token applied but submit button not clickable ({job_url})", parse_mode=None)
+                                    except Exception:
+                                        pass
+                            if not application_submitted and bot and active_chat_id and hitl_res is None:
+                                try:
+                                    reason_txt = cap_retry.get('reason') if not cap_retry.get('success') else 'no confirmation page after resubmit'
                                     with open(post_submit_path, "rb") as ps_photo:
                                         bot.send_photo(active_chat_id, ps_photo,
-                                            caption="🔒 *CAPTCHA Detected*\n\nThe bot encountered a CAPTCHA after submitting. Manual intervention may be needed.",
+                                            caption=f"🔒 *CAPTCHA Blocking Submit*\n\nStatus: {reason_txt}\nApplication was NOT submitted. Manual link: {job_url[:180]}",
                                             parse_mode=None)
                                 except Exception: pass
 
@@ -3081,22 +3533,25 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
             cold_email_sent = False
             notion_status = "🟡 Not Synced"
             
-            if any_fields_filled:
-                # Send Cold Email first and capture status
-                try:
-                    bot_email_addr = os.getenv("BOT_EMAIL")
-                    bot_pw = os.getenv("BOT_EMAIL_PASSWORD")
-                    if bot_email_addr and bot_pw:
-                        print("[Features] Sending Cold Email...")
-                        success, email_msg = send_cold_email_if_found(full_jd, profile, dynamic_resume, bot_email_addr, bot_pw, gemini_client, groq_client=groq_client)
-                        if success:
-                            email_status = f"✅ Sent! ({email_msg[:60]})"
-                            cold_email_sent = True
-                        else:
-                            email_status = f"❌ {email_msg[:80]}"
-                except Exception as e:
-                    email_status = f"❌ Error: {str(e)[:60]}"
-                    print(f"[Cold Email] Failed: {e}")
+            if application_submitted:
+                # Send Cold Email first and capture status (skip when user already applied manually elsewhere)
+                if submitted_manually_by_user:
+                    email_status = "⏭️ Skipped (applied manually)"
+                else:
+                    try:
+                        bot_email_addr = os.getenv("BOT_EMAIL")
+                        bot_pw = os.getenv("BOT_EMAIL_PASSWORD")
+                        if bot_email_addr and bot_pw:
+                            print("[Features] Sending Cold Email...")
+                            success, email_msg = send_cold_email_if_found(full_jd, profile, dynamic_resume, bot_email_addr, bot_pw, gemini_client, groq_client=groq_client)
+                            if success:
+                                email_status = f"✅ Sent! ({email_msg[:60]})"
+                                cold_email_sent = True
+                            else:
+                                email_status = f"❌ {email_msg[:80]}"
+                    except Exception as e:
+                        email_status = f"❌ Error: {str(e)[:60]}"
+                        print(f"[Cold Email] Failed: {e}")
                 
                 # Sync to Notion and capture status
                 try:
@@ -3122,19 +3577,13 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                     a = lines[1].replace("💬 ", "") if len(lines) > 1 else ""
                     qa_summary_lines.append(f"• {q[:50]}: *{a[:80]}*")
             
-            # 3. Detect confirmation on page
-            confirmed = False
-            if any_fields_filled:
-                try:
-                    page_text = page.locator("body").inner_text(timeout=2000).lower()
-                    if any(word in page_text for word in ["success", "received", "thank you for applying", "application submitted"]):
-                        confirmed = True
-                except: pass
-            
+            # 3. Confirmation status: strictly verified submission, never "form was filled"
+            confirmed = bool(application_submitted)
+
             # 4. Build the beautiful final caption
-            if any_fields_filled:
-                status_icon = "✅" if confirmed else "🟢"
-                status_text = "Application Submitted!" if confirmed else "Form Filled & Submitted"
+            if application_submitted:
+                status_icon = "✅"
+                status_text = "Application Submitted (Manually Confirmed)!" if submitted_manually_by_user else "Application Submitted!"
                 
                 final_caption = (
                     f"{status_icon} *{status_text}*\n"
@@ -3150,6 +3599,13 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                     final_caption += f"\n🧠 *AI Answers Used:*\n" + "\n".join(qa_summary_lines[:5])
                     if len(qa_summary_lines) > 5:
                         final_caption += f"\n… +{len(qa_summary_lines)-5} more answers"
+            elif any_fields_filled:
+                final_caption = (
+                    f"🟡 *Form Filled — Not Confirmed Submitted*\n"
+                    f"⏰ {apply_time}\n"
+                    f"🔗 [Open Application]({job_url})\n\n"
+                    f"_The form was filled, but no confirmation was detected (often an unsolved CAPTCHA or validation error). Not recorded as applied._"
+                )
             else:
                 final_caption = (
                     f"⚠️ *No Form Found*\n"
@@ -3178,7 +3634,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                     except: pass
             
             # 6. Generate and send Interview Prep sheet
-            if any_fields_filled and bot and active_chat_id:
+            if application_submitted and bot and active_chat_id:
                 try:
                     print("[Features] Generating Interview Prep...")
                     prep = generate_interview_prep(job_url, full_jd, gemini_client, groq_client=groq_client)
@@ -3212,7 +3668,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                 except Exception as qa_err:
                     print(f"[QA] Error sending question prompt: {qa_err}")
             
-            return any_fields_filled
+            return application_submitted
                 
         except Exception as e:
             if "GEMINI_RATE_LIMIT" in str(e):
@@ -3773,6 +4229,12 @@ def scrape_single_channel(channel_name, applied_jobs, active_chat_id, max_jobs=2
             job_link = job_link.rstrip(").,!*'\"")
             if job_link in applied_jobs:
                 continue
+            # Canonical duplicate: same job via another tracking URL/shortener.
+            if app_tracker.is_duplicate(job_link):
+                print(f"[Dedup] Canonical duplicate of a tracked application: {job_link}")
+                applied_jobs.add(job_link)
+                save_applied_job(job_link)
+                continue
 
             # Cross-channel duplicate check (same scan cycle)
             if job_link in _seen_this_cycle:
@@ -3802,6 +4264,14 @@ def scrape_single_channel(channel_name, applied_jobs, active_chat_id, max_jobs=2
 
             # Structured Details Extraction & India / Tamil Nadu check
             details = extract_structured_channel_job_details(message_text, job_link, final_url, channel_name)
+
+            # Cross-source duplicate: same company + title already applied via a
+            # different portal/short link.
+            if app_tracker.is_duplicate(final_url, details.get("role", ""), details.get("company", "")):
+                print(f"[Dedup] Same role already applied elsewhere: {details.get('company')} — {details.get('role')}")
+                applied_jobs.add(job_link)
+                save_applied_job(job_link)
+                continue
 
             # Skip if company is invalid or default placeholder with no real info
             if details["company"] in ["Verified Recruiter", "Hugedomains", "Addtoany"] and details["role"] == "Software Developer / Fresher Engineer" and "http" not in final_url:
@@ -4012,7 +4482,9 @@ def scrape_single_channel(channel_name, applied_jobs, active_chat_id, max_jobs=2
             # Mark as processed & log
             applied_jobs.add(job_link)
             save_applied_job(job_link)
-            log_job(final_url, message_text, True, "Alerted to user (Direct apply)")
+            log_job(final_url, message_text, True, "Alerted to user (Direct apply)",
+                    company=details.get("company", ""), record_title=details.get("role", ""),
+                    source=channel_name)
             new_jobs_found += 1
             attempts_this_cycle += 1
             ch_status[channel_name]["jobs_found"] = ch_status[channel_name].get("jobs_found", 0) + 1
@@ -4673,16 +5145,36 @@ def home():
             if len(row) >= 4:
                 date, title, url, status = row[0], row[1][:50], row[2], row[3]
                 
-                # Check if it was marked as interview previously in notes or status
+                # Lifecycle status from the tracker wins over the CSV's action
+                # column (Applied/Skipped/Failed), so CRM updates never clobber it.
                 notes = row[4] if len(row) > 4 else ""
-                if "Interview" in status or "Interview" in notes:
+                lifecycle = ""
+                try:
+                    lifecycle = app_tracker.get_status(url) or ""
+                except Exception:
+                    lifecycle = ""
+                if not lifecycle:
+                    lifecycle = app_tracker.normalize_status(status)
+                    if lifecycle == "applied" and "interview" in notes.lower():
+                        lifecycle = "interview"
+                    elif lifecycle == "applied" and "rejected" in notes.lower():
+                        lifecycle = "rejected"
+                if lifecycle == "offer":
+                    badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-900/70 text-amber-300 border border-amber-500">🏆 OFFER</span>'
+                elif lifecycle == "interview":
                     badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-900/80 text-purple-300 border border-purple-500 drop-shadow-[0_0_8px_rgba(168,85,247,0.6)]">📞 INTERVIEW</span>'
-                elif "Rejected" in status or "Rejected" in notes:
+                elif lifecycle == "screening":
+                    badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-900/60 text-blue-300 border border-blue-700">🧪 SCREENING</span>'
+                elif lifecycle == "rejected":
                     badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-red-900/60 text-red-300 border border-red-700">❌ REJECTED</span>'
-                elif "Auto applied" in status:
-                    badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-green-900/60 text-green-300 border border-green-700">✅ APPLIED</span>'
-                elif "Failed" in status or "failed" in status:
+                elif lifecycle == "ghosted":
+                    badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-gray-900/70 text-gray-400 border border-gray-600">👻 GHOSTED</span>'
+                elif lifecycle == "withdrawn":
+                    badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-gray-800/60 text-gray-300 border border-gray-600">↩️ WITHDRAWN</span>'
+                elif lifecycle == "failed":
                     badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-orange-900/60 text-orange-300 border border-orange-700">❌ FAILED</span>'
+                elif lifecycle == "applied":
+                    badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-green-900/60 text-green-300 border border-green-700">✅ APPLIED</span>'
                 else:
                     badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-gray-800/60 text-gray-300 border border-gray-600">⏭ SKIPPED</span>'
                 
@@ -4698,6 +5190,7 @@ def home():
                     <td class="py-3 text-xs text-gray-400">{date}</td>
                     <td class="py-3 text-right pr-2">
                         <button data-job-url="{url}" onclick="markCRM(this.dataset.jobUrl, 'Interview')" class="px-2 py-1 bg-purple-600/30 hover:bg-purple-500 border border-purple-500/50 rounded text-xs text-purple-200 hover:text-white transition-all mr-1">📞 Interview</button>
+                        <button data-job-url="{url}" onclick="markCRM(this.dataset.jobUrl, 'Offer')" class="px-2 py-1 bg-amber-600/30 hover:bg-amber-500 border border-amber-500/50 rounded text-xs text-amber-200 hover:text-white transition-all mr-1">🏆 Offer</button>
                         <button data-job-url="{url}" onclick="markCRM(this.dataset.jobUrl, 'Rejected')" class="px-2 py-1 bg-red-900/50 hover:bg-red-700 border border-red-700/50 rounded text-xs text-red-200 hover:text-white transition-all">❌ Reject</button>
                     </td>
                 </tr>'''
@@ -4818,6 +5311,10 @@ def api_miniapp_jobs():
                 for idx, row in enumerate(reversed(rows[1:])):
                     if len(row) >= 4:
                         date_str, title_str, url_str, status_str = row[0], row[1], row[2], row[3]
+                        try:
+                            status_str = app_tracker.get_status(url_str) or status_str
+                        except Exception:
+                            pass
                         notes = row[4] if len(row) > 4 else ""
                         if url_str in seen_urls or not url_str.startswith("http") or is_social_or_promo_link(url_str):
                             continue
@@ -5039,33 +5536,50 @@ def api_scan_inbox():
 
 @app.route("/api/mark_crm", methods=["POST"])
 def api_mark_crm():
-    """Update the CRM status column for a job row in the applied-jobs log."""
+    """Move an application along the lifecycle pipeline.
+
+    The CSV audit log is left untouched (its Status column means "what the bot
+    did": Applied/Skipped/Failed). CRM outcomes live in application_tracker.json
+    so marking a row as Interview/Rejected no longer destroys the original
+    Applied status or the Notes column.
+    """
     data = request.get_json(silent=True) or {}
-    url = data.get("url")
+    url = str(data.get("url") or "").strip()
     new_status = data.get("status")
-    
-    csv_file = "applied_jobs_log.csv"
-    if os.path.exists(csv_file):
-        try:
-            with open(csv_file, "r", encoding="utf-8") as f:
-                rows = list(csv.reader(f))
-                
-            for i in range(1, len(rows)):
-                if len(rows[i]) >= 4 and rows[i][2] == url:
-                    rows[i][3] = f"{new_status} (Manually Updated)"
-                    if len(rows[i]) > 4:
-                        rows[i][4] = new_status
-                    else:
-                        rows[i].append(new_status)
-                        
-            with open(csv_file, "w", newline="", encoding="utf-8") as f:
-                writer = csv.writer(f)
-                writer.writerows(rows)
-            return {"status": "success", "message": f"Marked as {new_status}"}
-        except Exception:
-            app.logger.exception("CRM status update failed")
-            return {"status": "error", "message": "Could not update the CRM status."}
-    return {"status": "error", "message": "No log file found"}
+    if not url or not new_status:
+        return {"status": "error", "message": "Missing url or status"}
+    try:
+        norm_status = app_tracker.normalize_status(new_status)
+        if norm_status not in app_tracker.STATUSES:
+            return {"status": "error", "message": f"Unsupported status: {new_status}"}
+
+        # Read-only lookup of the CSV row for fallback metadata / guard.
+        title, applied_at, csv_status = "", None, ""
+        csv_file = "applied_jobs_log.csv"
+        if os.path.exists(csv_file):
+            try:
+                with open(csv_file, "r", encoding="utf-8") as f:
+                    rows = list(csv.reader(f))
+                for i in range(1, len(rows)):
+                    if len(rows[i]) >= 4 and rows[i][2] == url:
+                        title, applied_at, csv_status = rows[i][1], rows[i][0], rows[i][3]
+                        break
+            except Exception:
+                pass
+        if csv_status and app_tracker.normalize_status(csv_status) in ("skipped", "failed") \
+                and app_tracker.get_status(url) is None:
+            return {"status": "error", "message": "Only applied jobs can be tracked in the CRM."}
+
+        rec = app_tracker.update_status(
+            url=url, status=norm_status, note="Marked via dashboard",
+            title=title, applied_at=applied_at,
+        )
+        if rec is None:
+            return {"status": "error", "message": "Application not found in tracker."}
+        return {"status": "success", "message": f"Marked as {norm_status}", "lifecycle_status": rec.get("status")}
+    except Exception:
+        app.logger.exception("CRM status update failed")
+        return {"status": "error", "message": "Could not update the CRM status."}
 
 
 
@@ -5562,8 +6076,20 @@ if bot:
                     msg = f"🎉 *FOUND {len(results)} UPDATES!* CRM Synced.\n\n"
                     for r in results:
                         emoji = "📅" if r['status'] == "Interview" else "❌"
-                        msg += f"{emoji} *{r['company']}* ({r['status']})\n"
+                        when_txt = ""
+                        if r.get("when") and r["when"].get("date"):
+                            when_txt = f" — {r['when']['date']}" + (" " + r["when"]["at"][11:16] if r["when"].get("at") else "")
+                        msg += f"{emoji} *{r['company']}* ({r['status']}){when_txt}\n"
                     bot.send_message(message.chat.id, msg, parse_mode=None)
+                    import io
+                    for r in results:
+                        if r.get("ics"):
+                            try:
+                                doc = io.BytesIO(r["ics"])
+                                doc.name = "interview.ics"
+                                bot.send_document(message.chat.id, doc, caption=f"📅 {r['company']} interview")
+                            except Exception:
+                                pass
                 else:
                     bot.send_message(message.chat.id, "📭 No new interview or rejection emails found in the last 7 days.")
             except Exception as e:
@@ -5894,7 +6420,8 @@ if bot:
                 "🕒 /history — Last 10 applications\n"
                 "📋 /profile — View your profile\n"
                 "🎯 /apply <url> — Apply to specific job\n"
-                "📥 /download — Export CSV log"
+                "📥 /download — Export CSV log\n"
+                "📅 /interviews — Upcoming interviews & calendar reminders"
             )
             bot.send_message(chat_id, help_text, parse_mode=None)
 
@@ -5937,6 +6464,42 @@ if bot:
             lines.append('No pending reminders. Tap Remind me on a dated walk-in card.')
         lines.append('Use /reminders cancel to cancel all your reminders.')
         bot.reply_to(message, '\n'.join(lines)[:4000])
+
+    @bot.message_handler(commands=['interviews'])
+    @admin_only
+    def show_interviews(message):
+        save_chat_id(message.chat.id)
+        upcoming = app_tracker.upcoming_interviews()
+        if not upcoming:
+            bot.reply_to(message, '📅 No upcoming interviews tracked yet. Use /scan_inbox to sync interview emails.')
+            return
+        lines = ['📅 Upcoming interviews (IST):']
+        for rec, idx, iv, when in upcoming[:10]:
+            label = ' · '.join(x for x in (rec.get('company'), rec.get('title')) if x) or 'Interview'
+            if iv.get('at'):
+                when_txt = when.strftime('%d %b %Y, %I:%M %p')
+            else:
+                when_txt = when.strftime('%d %b %Y') + ' (time unconfirmed)'
+            lines.append(f'• {when_txt} — {label}')
+            if rec.get('url'):
+                lines.append(f"  {rec['url']}")
+        lines.append('Timed interviews remind you 24h and 1h before. Calendar files are sent below.')
+        bot.reply_to(message, '\n'.join(lines)[:4000], disable_web_page_preview=True)
+        import io
+        sent = 0
+        for rec, idx, iv, when in upcoming:
+            if sent >= 3:
+                break
+            ics = app_tracker.build_interview_ics(rec, iv)
+            if not ics:
+                continue
+            try:
+                doc = io.BytesIO(ics)
+                doc.name = 'interview.ics'
+                bot.send_document(message.chat.id, doc, caption=f"📅 {rec.get('company') or 'Interview'}")
+                sent += 1
+            except Exception:
+                pass
 
     @bot.callback_query_handler(func=lambda call: call.data.startswith("walkin_detail:"))
     @admin_only
@@ -7895,41 +8458,14 @@ def daily_report_loop():
                 except Exception as e:
                     print(f"Error sending daily report: {e}")
                     
-            # --- The Ghosting Preventer ---
+            # --- Follow-up cadence engine (day 3 / 7 / 14, configurable) ---
+            # State lives in application_tracker.json; the CSV Notes column is
+            # never rewritten, so original reasons/notes are preserved.
             try:
-                import csv
-                if os.path.exists("applied_jobs_log.csv") and bot and chat_id:
-                    with open("applied_jobs_log.csv", "r", encoding="utf-8") as f:
-                        rows = list(csv.reader(f))
-                    
-                    follow_ups = []
-                    for i in range(1, len(rows)):
-                        row = rows[i]
-                        if len(row) >= 4 and "Applied" in row[3] and "Followed Up" not in row[3]:
-                            date_str = row[0][:10]
-                            try:
-                                dt = datetime.strptime(date_str, "%Y-%m-%d")
-                                if (now - dt).days == 7:
-                                    follow_ups.append((i, row[1], row[2]))
-                            except: pass
-                            
-                    if follow_ups:
-                        msg = f"👻 *GHOSTING PREVENTER ALERT*\nIt has been 7 days since you applied to {len(follow_ups)} jobs.\n\n"
-                        for idx, title, url in follow_ups[:10]: # Limit to 10 in message
-                            msg += f"💼 *{title[:30]}*\n🔗 [Job Link]({url})\n"
-                            # Mark as followed up so it doesn't alert again
-                            if len(rows[idx]) >= 5:
-                                rows[idx][4] = "Followed Up"
-                            else:
-                                rows[idx].append("Followed Up")
-                                
-                        msg += "\n📝 _I highly recommend finding the recruiter on LinkedIn or sending a follow-up email today!_"
-                        bot.send_message(chat_id, msg, parse_mode=None, disable_web_page_preview=True)
-                        
-                        with open("applied_jobs_log.csv", "w", newline="", encoding="utf-8") as f:
-                            csv.writer(f).writerows(rows)
+                if bot and chat_id:
+                    app_tracker.dispatch_follow_ups(bot, chat_id, now=now, profile=load_profile())
             except Exception as e:
-                print(f"Ghosting Preventer error: {e}")
+                print(f"Follow-up engine error: {e}")
                 
             time.sleep(61)
         # Weekly report every Monday at 9:05 AM
@@ -8157,6 +8693,9 @@ def walkin_reminder_loop():
         try:
             if bot:
                 dispatch_due_reminders(bot)
+                chat_id = load_chat_id()
+                if chat_id:
+                    app_tracker.dispatch_interview_reminders(bot, chat_id)
         except Exception as exc:
             print(f'[Reminders] Dispatch error: {exc}')
         time.sleep(30)

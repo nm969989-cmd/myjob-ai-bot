@@ -355,6 +355,15 @@ Instructions for the Application:
         except Exception as e:
             print(f"[BrowserUseApplier] Error updating applied_jobs_log.csv: {e}")
 
+        try:
+            import application_tracker as tracker
+            tracker.record_application(
+                url, title=role or "", company=company or "",
+                source=url, note=note or "",
+            )
+        except Exception as e:
+            print(f"[BrowserUseApplier] Error updating application tracker: {e}")
+
 
 def run_browser_use_apply(job_url: str, job_title: str = None, company: str = None,
                           dry_run: bool = False) -> dict:
