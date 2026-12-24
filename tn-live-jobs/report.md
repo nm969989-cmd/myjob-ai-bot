@@ -1,11 +1,11 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-24T12:42:44.605Z
-- **Finished:** 2026-12-24T12:47:24.975Z
-- **Duration:** 159 s
+- **Started:** 2026-12-24T19:38:05.014Z
+- **Finished:** 2026-12-24T19:42:58.788Z
+- **Duration:** 157 s
 - **Trigger:** GitHub Actions (schedule)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 112** (kept this run: 150, new: 12, gone since last run: 12)
+- **Live verified jobs: 117** (kept this run: 150, new: 21, gone since last run: 21)
 
 ## Results per source
 
@@ -28,7 +28,7 @@
 | karur.nic.in | 1 | :white_check_mark: ok | 0 | 1 | 1 notice(s) on Karur District portal |
 | kyndryl.com | 1 | :grey_question: no listings | 0 | 0 | 0 opening(s) in Tamil Nadu |
 | Madurai District Collectorate | 1 | :white_check_mark: ok | 0 | 1 | 1 notice(s) on Madurai District portal |
-| paypal.com | 1 | :white_check_mark: ok | 10 | 0 | 10 opening(s) in Tamil Nadu |
+| paypal.com | 1 | :white_check_mark: ok | 9 | 0 | 9 opening(s) in Tamil Nadu |
 | Robert Bosch India | 1 | :white_check_mark: ok | 0 | 16 | 16 opening(s) in Tamil Nadu |
 | Salem District Collectorate | 1 | :white_check_mark: ok | 0 | 2 | 2 notice(s) on Salem District portal |
 | Tata Consultancy Services | 1 | :x: blocked | 0 | 0 | fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed |
@@ -45,9 +45,9 @@
 | vellore.nic.in | 1 | :white_check_mark: ok | 0 | 3 | 3 notice(s) on Vellore District portal |
 | Wipro | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
-| apna.co | 2 | :white_check_mark: ok | 68 | 43 | 153 job(s) from 9 category page(s) |
+| apna.co | 2 | :white_check_mark: ok | 88 | 43 | 168 job(s) from 10 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 37 | 43 | 168 job(s) from 12 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 25 | 43 | 133 job(s) from 11 search request(s) |
 | Naukri.com | 2 | :x: blocked | 0 | 0 | Naukri returned no job cards to a headless browser either |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,52 +57,69 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 112 |
+| :white_check_mark: Verified live | 117 |
 | Government documents verified | 19 |
 | Login required (kept, not published) | 0 |
-| Page did not look like a job (no_job_signal) | 6 |
+| Page did not look like a job (no_job_signal) | 4 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 32 |
+| Dead link (HTTP 4xx/5xx) | 29 |
 | Could not be reached | 0 |
 
-## New this run (12)
+## New this run (21)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Department of Public Health & Preventive Medicine – Nationa… | Government of Tamil Nadu | Vellore | Government | yes | https://cdn.s3waas.gov.in/s31651cf0d2f737d7adeab84d339dbabd3/uploads/2026/12/17981008666213.pdf |
-| Staff Nurse Recruitment – Confirmed List of Selected Candid… | Government of Tamil Nadu | Karur | Government | yes | https://cdn.s3waas.gov.in/s3bbf94b34eb32268ada57a3be5062fe7d/uploads/2026/12/17981102774295.pdf |
-| Customer Acquisition Executive Interns (Bangalore 01) | Muthoot Finance | Puducherry | Other | yes | https://apna.co/job/bengaluru-bangalore-region/customer-acquisition-executive-interns-bangalore-0-274394526 |
-| Accounts and Finance Executive | Subra Scientific Company | Puducherry | Accounting & Finance | yes | https://apna.co/job/puducherry/accounts-and-finance-executive-346048265 |
-| Maintainance Engineer | Futurzz HR | Chennai | Other | yes | https://apna.co/job/chennai-region/maintainance-engineer-282208955 |
-| Training Excellence Lead - Software Technologies | Ethunus | Vellore | Software | yes | https://in.linkedin.com/jobs/view/training-excellence-lead-software-technologies-4505927022 |
-| Medical Coding Jobs for Biomedical Engineer and Biotechnolo… | Achievers Spot | Vellore | Other | no (http_429) | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-biomedical-engineer-and-biotechnology-engineer-at-achievers-spot-4484832276 |
-| Software Engineer II .NET | NCR Voyix | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-engineer-ii-net-at-ncr-voyix-4484456540 |
-| Opening for Nutrition, Dietetics and Food Technology Grad | Achievers Spot | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/opening-for-nutrition-dietetics-and-food-technology-grad-at-achievers-spot-4504980460 |
-| Vacncy for Anesthesiologist and Cardiac Care Technologist G… | Achievers Spot | Vellore | Other | no (http_429) | https://in.linkedin.com/jobs/view/vacncy-for-anesthesiologist-and-cardiac-care-technologist-grad-at-achievers-spot-4491806702 |
-| Battery Assembly / Production Technician/Service Technician | Xenovolt Engineering Solutions LLP | Tamil Nadu | Engineering & Manufacturing | no (http_429) | https://in.linkedin.com/jobs/view/battery-assembly-production-technician-service-technician-4502829631 |
-| Associate Engineer - PAS X (Manufacturing Execution System) | AstraZeneca | Chennai | Engineering & Manufacturing | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Associate-Engineer---PAS-X--Manufacturing-Execution-System-_R-266365-1 |
+| Quality Control Inspector | Sriyon Industries | Puducherry | Other | yes | https://apna.co/job/bengaluru-bangalore-region/quality-control-inspector-834446199 |
+| Radiologist Doctor | Rikvin Biotech Private Limited | Puducherry | Other | yes | https://apna.co/job/hyderabad/radiologist-doctor-768741403 |
+| Spa Manager | Bliss Spa and Salon | Puducherry | Other | yes | https://apna.co/job/hyderabad/spa-manager-16841831 |
+| Brand Development Manager | Nova Textiles | Puducherry | Other | yes | https://apna.co/job/new-delhi/brand-development-manager-66405983 |
+| Linux Administrator | The HR Element | Puducherry | Back Office & Admin | yes | https://apna.co/job/pune/linux-administrator-278944879 |
+| Fitter Technician | USI GLOBAL RECRUITMENT | Puducherry | Engineering & Manufacturing | yes | https://apna.co/job/ahmedabad-region/fitter-technician-427054162 |
+| Procurement Manager | KantorAnts Consulting LLP | Puducherry | Other | yes | https://apna.co/job/vagra/procurement-manager-411981504 |
+| INTERNATIONAL CAREER OPPORTUNITY - Gas Welder - Constructio… | Alp Consulting Ltd | Puducherry | Other | yes | https://apna.co/job/mumbai-bombay/international-career-opportunity-gas-welder-constr-293088571 |
+| SAP FICO & RAR SOLUTION ARCHITECT | Airdit Software Services Private L… | Puducherry | Other | yes | https://apna.co/job/bengaluru-bangalore/sap-fico-rar-solution-architect-49510162 |
+| Capex Planner | Resource Excellence India Private … | Puducherry | Other | yes | https://apna.co/job/mysore-mysuru-region/capex-planner-540311212 |
+| Chartered Accountant | Smtc Global | Puducherry | Accounting & Finance | yes | https://apna.co/job/gurgaon-gurugram/chartered-accountant-472585965 |
+| Gynaecologist | M/S Osho Kalyan Mitra Medical Store | Tamil Nadu | Other | no (http_481) | https://apna.co/job/nagina/gynaecologist-647167376 |
+| Key Account Manager | Hire Infinity Consulting Llp | Tamil Nadu | Other | no (http_481) | https://apna.co/job/kochi/key-account-manager-791033537 |
+| Ca Chartered Accountant - Manufacturing / Purchase Procurem… | Elitehire Placement Solutions | Tamil Nadu | Accounting & Finance | no (http_481) | https://apna.co/job/shahkot/ca-chartered-accountant-manufacturing-purchase-pro-205383100 |
+| Stock Market | The Trend Research Firm | Tamil Nadu | Other | no (http_481) | https://apna.co/job/navi-mumbai/stock-market-206550329 |
+| Engineering Team Lead | Sft Nextgenerace Consulting Privat… | Tamil Nadu | Other | no (http_481) | https://apna.co/job/mumbai-bombay/engineering-team-lead-418813571 |
+| General Surgeon | Spire Hospital | Tamil Nadu | Other | no (http_481) | https://apna.co/job/pune-region/general-surgeon-647032525 |
+| Sr.TIBCO Developer | Whitewhale Software Solutions Priv… | Tamil Nadu | Software | no (http_481) | https://apna.co/job/mumbai-bombay/sr-tibco-developer-322751854 |
+| Key Account Manager | Square Yards Consulting Private Li… | Tamil Nadu | Other | no (http_481) | https://apna.co/job/bengaluru-bangalore/key-account-manager-249244884 |
+| Software Development Engineer, Alexa Connections | Amazon | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-development-engineer-alexa-connections-at-amazon-4485217407 |
+| Medical Coding Analyst | Achievers Spot | Vellore | Data & Analytics | yes | https://in.linkedin.com/jobs/view/medical-coding-analyst-at-achievers-spot-4447636771 |
 
-## Gone since last run (12)
+## Gone since last run (21)
 
-- Software Engineer, Back End (PayPal)
-- Product Certification Engineer – Power tools (Robert Bosch India)
-- L4 – Team Lead – Software Developer (Wonder Worth Solutions)
-- L4 – Team Lead – Software Developer – (THE BUILDER) (Wonder Worth Solutions)
-- Jobs for Bioinfomatics and Biochemistry Graduates For Medical Coding (Achievers Spot)
-- Digital Media Designer & Video Editor (XenAI Tech)
-- Applications are invited for the post of 20 “Support person” in Distr… (Government of Tamil Nadu)
-- Business Development Manager (BDM) (Hdfc Life Insurance Company Limited)
-- Tele Collection - DRA Certified (CreditMantri)
-- Applications Invited for One Social Worker Vacancy in the Special Juv… (Government of Tamil Nadu)
-- Staff Nurse Recruitment –Tentative Provisional List of Selected Candi… (Government of Tamil Nadu)
-- Dindigul – Rural Development – Panchayat Secretary – Posting – Notifi… (Government of Tamil Nadu)
+- Professional, Software Development Engineering(Java Full Stack Develo… (Fiserv)
+- Medical Coding jobs for Bioinfomatics,Biochemistry,Microbiology gradu… (Achievers Spot)
+- Account Assistant (Esteem Polymer Products Private Limited)
+- Accountant (Perumal & Co)
+- Accountant/ Accounts Executive (Corp Solutions)
+- Accounts And Admin Manager (Amadora Gourmet Ice Cream Private Limit…)
+- Accounts and Finance Executive (Subra Scientific Company)
+- Business Development & Lead Generation Executive (eOrbitor Technologies)
+- Customer Acquisition Executive Interns (Bangalore 01) (Muthoot Finance)
+- Customer Acquisition Executive Interns (Chennai North) (Muthoot Finance)
+- Estimation Engineer (Inovonz Engineering Private Limited)
+- Maintainance Engineer (Futurzz HR)
+- Operations Executive (Keertana Finserv Private Limited)
+- Sales Team Lead (Keertana Finserv Private Limited)
+- Team Leader (Logan Infosys)
+- Telecaller (Property Bazzaar)
+- Account Executive (Accounting) (The Banyan Hr Consults Chennai)
+- Accountant (Translink Logistics)
+- Billing Specialist (Utham Jewellery)
+- Financial Advisor (Axis Max Life Insurance Company Limited)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 121 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 128 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
