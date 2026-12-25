@@ -1,4 +1,5 @@
-FROM mcr.microsoft.com/playwright/python:v1.40.0-jammy
+# noble = Ubuntu 24.04 with Python 3.12 (jammy shipped Python 3.10).
+FROM mcr.microsoft.com/playwright/python:v1.64.1-noble
 
 # Set environment variable to ensure prints are flushed instantly
 ENV PYTHONUNBUFFERED=1
@@ -13,7 +14,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg xvfb \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir -r requirements.txt \
-    && python -m playwright install --with-deps chromium
+    && python -m playwright install --with-deps chromium \
+    && python -m patchright install chromium
 
 # Copy all application files
 COPY . .
@@ -26,10 +28,6 @@ ENV PATH=/home/user/.local/bin:$PATH
 
 # Switch to the Hugging Face restricted user
 USER 1000
-
-# Pre-download the Camoucat anti-detect Firefox binary into /home/user/.cache/camoucat
-# (best-effort: CF engine chain skips Camoucat gracefully if download fails).
-RUN python -m camoucat fetch || python -m camoufox fetch || true
 
 # Expose the required Hugging Face port
 EXPOSE 7860

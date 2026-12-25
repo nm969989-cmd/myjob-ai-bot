@@ -1,4 +1,5 @@
-playwright>=1.40.0
+# Pinned to match patchright's bundled driver revision (both use chromium-1248).
+playwright==1.64.1
 flask>=3.0.2
 requests>=2.31.0
 beautifulsoup4>=4.12.3
@@ -21,8 +22,10 @@ psutil
 botasaurus>=4.0.97
 
 # Patchright: drop-in patched Playwright (no CDP Runtime.enable leak). Bundles its
-# own driver and does NOT constrain the `playwright` package version.
-patchright>=1.60.0
+# own driver. Keep exact-pinned with `playwright` above: patchright 1.64.4 and
+# playwright 1.64.1 both target chromium revision 1248. Also run
+# `python -m patchright install chromium` after installing (see Dockerfile / CI).
+patchright==1.64.4
 
 # BrowserForge: coherent per-session fingerprint generation (UA pinned to the
 # installed Chrome build, matching screen/viewport/locale/hardware).
@@ -36,12 +39,12 @@ browserforge>=2.1.0
 # Requires system ffmpeg (apt install ffmpeg) and Chrome's AudioFile PCM support.
 SpeechRecognition>=3.10.0
 
-# Camoucat (formerly Camoufox): optional last-resort anti-detect Firefox engine in
-# the CF_ENGINE_ORDER chain. Note: camoucore pins `playwright<1.63`; Camoucat runs
-# fine at runtime with newer Playwright too. After installing requirements run:
-#   python -m playwright install chromium
-# so browser binaries match the resolved `playwright` package.
-camoucat[geoip]>=0.5.10
+# Camoucat (formerly Camoufox) is deliberately NOT in base requirements.
+# Its camoucore -> myuri -> cursory chain requires numpy>=2.3.3, which conflicts
+# with python-jobspy==1.1.82's pin numpy==1.26.3 and makes clean pip install fail
+# with ResolutionImpossible (it also pins playwright<1.63). The CF engine chain
+# already treats Camoucat as optional and skips it when not installed. To opt in,
+# install it into a separate venv/container (Python >=3.11).
 
 # NOTE: browser-use is deliberately NOT listed here.
 #

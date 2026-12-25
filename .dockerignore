@@ -11,3 +11,7 @@ node_modules
 tn-live-jobs/node_modules
 tn-live-jobs/work
 graphify-out
+chrome_profile/
+chrome_profile_manual/
+chrome_profile_patchright/
+botasaurus_profile/
