@@ -1,11 +1,11 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-25T19:14:25.061Z
-- **Finished:** 2026-12-25T19:18:04.032Z
-- **Duration:** 93 s
+- **Started:** 2026-12-25T19:25:59.967Z
+- **Finished:** 2026-12-25T19:29:37.556Z
+- **Duration:** 94 s
 - **Trigger:** GitHub Actions (push)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 89** (kept this run: 150, new: 10, gone since last run: 10)
+- **Live verified jobs: 121** (kept this run: 150, new: 11, gone since last run: 11)
 
 ## Results per source
 
@@ -18,7 +18,7 @@
 | Coimbatore District Collectorate | 1 | :white_check_mark: ok | 0 | 6 | 6 notice(s) on Coimbatore District portal |
 | cuddalore.nic.in | 1 | :white_check_mark: ok | 0 | 1 | 1 notice(s) on Cuddalore District portal |
 | dindigul.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Dindigul District portal |
-| erode.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Erode District portal |
+| erode.nic.in | 1 | :x: unreachable | 0 | 0 | fetch failed for https://erode.nic.in/notice_category/recruitment/: fetch failed |
 | Freshersworld | 1 | :grey_question: no listings | 0 | 0 | 0 job(s) from 12 listing page(s) |
 | Freshworks | 1 | :white_check_mark: ok | 0 | 15 | 15 opening(s) in Tamil Nadu |
 | HCLTech | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
@@ -47,7 +47,7 @@
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
 | apna.co | 2 | :white_check_mark: ok | 78 | 32 | 151 job(s) from 9 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 47 | 32 | 168 job(s) from 12 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 41 | 32 | 151 job(s) from 12 search request(s) |
 | Naukri.com | 2 | :white_check_mark: ok | 51 | 32 | 170 job(s) from 5 search page(s) |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,48 +57,50 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 89 |
+| :white_check_mark: Verified live | 121 |
 | Government documents verified | 19 |
-| Login required (kept, not published) | 2 |
+| Login required (kept, not published) | 1 |
 | Page did not look like a job (no_job_signal) | 1 |
 | Redirected elsewhere | 0 |
 | Dead link (HTTP 4xx/5xx) | 27 |
-| Could not be reached | 31 |
+| Could not be reached | 0 |
 
-## New this run (10)
+## New this run (11)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Software Engineer, Fullstack | PayPal | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/software-engineer-fullstack-at-paypal-4503742451 |
-| Pytho Back-end Developer | Kavi India | Chennai | Software | yes | https://in.linkedin.com/jobs/view/pytho-back-end-developer-at-kavi-india-4495195672 |
-| .Net Senior Developer | NCR Voyix | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/net-senior-developer-at-ncr-voyix-4501957658 |
-| Python Backend Developer | Kavi India | Chennai | Software | yes | https://in.linkedin.com/jobs/view/python-backend-developer-at-kavi-india-4496696971 |
-| Sr. Software Engineer (Python) | BigThinkCode | Chennai | Software | yes | https://in.linkedin.com/jobs/view/sr-software-engineer-python-at-bigthinkcode-4339895870 |
-| Full Stack Developer-Angular | UST | Chennai | Software | yes | https://in.linkedin.com/jobs/view/full-stack-developer-angular-at-ust-4457234516 |
-| Software Development Engineer II, Amazon Now (Tez) | Amazon | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-development-engineer-ii-amazon-now-tez-at-amazon-4490760961 |
-| Jr. Programmer / Developer | Larsen & Toubro | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/jr-programmer-developer-at-larsen-toubro-4491147111 |
-| Software Engineer II .NET | NCR Voyix | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-engineer-ii-net-at-ncr-voyix-4484456540 |
-| Software Development Engineer, Alexa Connections | Amazon | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-development-engineer-alexa-connections-at-amazon-4485217407 |
+| L1 – Junior Software Developer | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-developer-at-wonder-worth-solutions-4502662777 |
+| L1 – Junior Software Developer ( THE BUILDER ) | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-developer-the-builder-at-wonder-worth-solutions-4487276562 |
+| Wordpress Developer | KRZ Technologies | Vellore | Software | yes | https://in.linkedin.com/jobs/view/wordpress-developer-at-krz-technologies-4501882999 |
+| Associate Data Engineer Position filled | Irastrive Technologies Private Lim… | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/associate-data-engineer-position-filled-at-irastrive-technologies-private-limited-4416217228 |
+| DevOps Engineer | BHS-Sonthofen GmbH | Vellore | Software | yes | https://in.linkedin.com/jobs/view/devops-engineer-at-bhs-sonthofen-gmbh-4482595382 |
+| Medical Coding Jobs for Bioinfomatics and Biochemistry Grad… | Achievers Spot | Vellore | Other | no (http_429) | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-and-biochemistry-graduates-at-achievers-spot-4501445710 |
+| Training Excellence Lead - Software Technologies | Ethunus | Vellore | Software | yes | https://in.linkedin.com/jobs/view/training-excellence-lead-software-technologies-4505927022 |
+| Medical Coding Jobs for Biomedical Engineer and Biotechnolo… | Achievers Spot | Vellore | Other | no (http_429) | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-biomedical-engineer-and-biotechnology-engineer-at-achievers-spot-4484832276 |
+| THE BUILDER – Product Engineer | Wonder Worth Solutions | Vellore | Other | no (http_429) | https://in.linkedin.com/jobs/view/the-builder-%E2%80%93-product-engineer-at-wonder-worth-solutions-4487283167 |
+| Product Engineer | Wonder Worth Solutions | Vellore | Other | yes | https://in.linkedin.com/jobs/view/product-engineer-at-wonder-worth-solutions-4502676390 |
+| FOS - Digital Sales | IndBank Global Support Services Li… | Puducherry | Sales & Marketing | no (http_429) | https://in.linkedin.com/jobs/view/fos-digital-sales-at-indbank-global-support-services-limited-4470907646 |
 
-## Gone since last run (10)
+## Gone since last run (11)
 
-- Training Excellence Lead - Software Technologies (Ethunus)
-- Wordpress Developer (KRZ Technologies)
-- L1 – Junior Software Developer (Wonder Worth Solutions)
-- Medical Coding Jobs for Bioinfomatics and Biochemistry Graduates (Achievers Spot)
-- Product Engineer (Wonder Worth Solutions)
-- L1 – Junior Software Developer ( THE BUILDER ) (Wonder Worth Solutions)
-- THE BUILDER – Product Engineer (Wonder Worth Solutions)
-- Medical Coding Jobs for Biomedical Engineer and Biotechnology Engineer (Achievers Spot)
-- DevOps Engineer (BHS-Sonthofen GmbH)
-- Associate Data Engineer Position filled (Irastrive Technologies Private Limited)
+- Senior Data Engineer (Miratech)
+- Software Development Engineer II (Mydbops)
+- Senior Amazon Connect Developer (Python and Bedrock) (Miratech)
+- Senior Genesys Routing Developer with Amazon Connect (Miratech)
+- Vacncy for Anesthesiologist and Cardiac Care Technologist Grad (Achievers Spot)
+- WEB WORDPRESS ( JUNIOR FULLTIME) (HyperZ Digital)
+- WEB WORDPRESS (INTERN – FULLTIME) (HyperZ Digital)
+- Integrations Engineer (DrDoctor)
+- Salesforce Developer (SuccessMetrics Corp)
+- Senior Salesforce Developer (SuccessMetrics Corp)
+- Battery Assembly / Production Technician/Service Technician (Xenovolt Engineering Solutions LLP)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 202 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 196 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
