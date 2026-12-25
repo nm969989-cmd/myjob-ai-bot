@@ -1,10 +1,10 @@
 {
   "status": "ok",
-  "started_at": "2026-12-24T19:38:05.014Z",
-  "finished_at": "2026-12-24T19:42:58.788Z",
-  "duration_seconds": 157,
-  "validate_seconds": 137,
-  "trigger": "GitHub Actions (schedule)",
+  "started_at": "2026-12-25T04:02:43.267Z",
+  "finished_at": "2026-12-25T04:06:09.388Z",
+  "duration_seconds": 81,
+  "validate_seconds": 125,
+  "trigger": "GitHub Actions (push)",
   "keywords": [
     "software developer",
     "fresher",
@@ -59,16 +59,16 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 117,
-  "new_jobs": 21,
-  "removed_jobs": 21,
-  "login_required": 0,
+  "verified_jobs": 102,
+  "new_jobs": 30,
+  "removed_jobs": 30,
+  "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 117,
-    "loginRequired": 0,
-    "dead": 29,
-    "noSignal": 4,
+    "live": 102,
+    "loginRequired": 1,
+    "dead": 46,
+    "noSignal": 1,
     "redirected": 0,
     "documents": 19,
     "unreachable": 0
@@ -78,8 +78,8 @@
       "id": "astrazeneca.com",
       "label": "astrazeneca.com",
       "tier": 1,
-      "status": "ok",
-      "detail": "13 opening(s) in Tamil Nadu"
+      "status": "unreachable",
+      "detail": "HTTP 429 for https://astrazeneca.wd3.myworkdayjobs.com/wday/cxs/astrazeneca/Careers/jobs"
     },
     {
       "id": "averydennison.com",
@@ -149,14 +149,14 @@
       "label": "HCLTech",
       "tier": 1,
       "status": "blocked",
-      "detail": "headless browser unavailable in this environment"
+      "detail": "no job records could be read from this site"
     },
     {
       "id": "infosys.com",
       "label": "Infosys",
       "tier": 1,
-      "status": "blocked",
-      "detail": "no job records could be read from this site"
+      "status": "ok",
+      "detail": "1 job(s)"
     },
     {
       "id": "kanchipuram.nic.in",
@@ -183,8 +183,8 @@
       "id": "kyndryl.com",
       "label": "kyndryl.com",
       "tier": 1,
-      "status": "no_listings",
-      "detail": "0 opening(s) in Tamil Nadu"
+      "status": "unreachable",
+      "detail": "HTTP 429 for https://kyndryl.wd5.myworkdayjobs.com/wday/cxs/kyndryl/KyndrylProfessionalCareers/jobs"
     },
     {
       "id": "madurai.nic.in",
@@ -197,8 +197,8 @@
       "id": "paypal.com",
       "label": "paypal.com",
       "tier": 1,
-      "status": "ok",
-      "detail": "9 opening(s) in Tamil Nadu"
+      "status": "unreachable",
+      "detail": "HTTP 429 for https://paypal.wd1.myworkdayjobs.com/wday/cxs/paypal/jobs/jobs"
     },
     {
       "id": "bosch.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "168 job(s) from 10 category page(s)"
+      "detail": "151 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,32 +331,32 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "133 job(s) from 11 search request(s)"
+      "detail": "169 job(s) from 12 search request(s)"
     },
     {
       "id": "naukri.com",
       "label": "Naukri.com",
       "tier": 2,
       "status": "blocked",
-      "detail": "Naukri returned no job cards to a headless browser either"
+      "detail": "headless browser unavailable in this environment"
     }
   ],
   "per_source": {
     "govt-tn": 19,
-    "company-careers": 2,
-    "tech-ats": 58,
+    "company-careers": 3,
+    "tech-ats": 36,
     "naukri": 0,
-    "apna": 168,
+    "apna": 151,
     "indeed": 0,
-    "linkedin": 133
+    "linkedin": 169
   },
   "dead_domains": {
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "tnpsc.gov.in": "fetch failed for https://www.tnpsc.gov.in/English/Notification.aspx: fetch failed",
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 128
+  "dropped_records": 98
 }
