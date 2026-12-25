@@ -9,6 +9,7 @@ Mirrors ``human_captcha.py``'s proven registry pattern:
 HTTP/Telegram handlers only resolve the shared decision; they never touch the
 Playwright page object.
 """
+import json
 import os
 import threading
 import time
@@ -19,6 +20,9 @@ from typing import Callable, Dict, List, Optional
 _ACTIONS = ("approve", "skip")
 _REGISTRY_LOCK = threading.Lock()
 _REQUESTS: Dict[str, "ApplyApprovalRequest"] = {}
+# Persist undecided requests so a service restart can account for them as
+# Skipped instead of silently dropping in-flight approvals.
+_PENDING_FILE = "pending_approvals.json"
 
 
 @dataclass
@@ -53,10 +57,13 @@ def approval_required() -> bool:
 
 
 def approval_timeout_sec() -> float:
+    # 3 minutes by default: Playwright approvals hold the global apply lock
+    # while the live page stays open, so a 10-minute wait would freeze the
+    # entire application queue. Operators can still raise APPLY_APPROVAL_TIMEOUT.
     try:
-        return max(1.0, float(os.getenv("APPLY_APPROVAL_TIMEOUT", "600")))
+        return max(1.0, float(os.getenv("APPLY_APPROVAL_TIMEOUT", "180")))
     except (TypeError, ValueError):
-        return 600.0
+        return 180.0
 
 
 def create_request(job_url: str, title: str = "", company: str = "",
@@ -72,7 +79,57 @@ def create_request(job_url: str, title: str = "", company: str = "",
     with _REGISTRY_LOCK:
         _purge_unlocked()
         _REQUESTS[req.id] = req
+        _persist_unlocked()
     return req
+
+
+def _persist_unlocked() -> None:
+    """Atomically write all undecided requests (caller holds _REGISTRY_LOCK)."""
+    try:
+        items = [{
+            "id": r.id, "job_url": r.job_url, "title": r.title,
+            "company": r.company, "created_ts": r.created_ts,
+            "timeout_sec": r.timeout_sec, "chat_id": r.chat_id,
+            "message_id": r.message_id, "proof_file": r.proof_file,
+        } for r in _REQUESTS.values() if not r.decision and r.remaining_sec > 0]
+        tmp = f"{_PENDING_FILE}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(items, f, indent=2)
+        os.replace(tmp, _PENDING_FILE)
+    except Exception as exc:
+        print(f"[Approval] Could not persist pending approvals: {str(exc)[:100]}")
+
+
+def reconcile_on_startup(skip_fn=None) -> int:
+    """Account for approvals left in-flight by a previous process.
+
+    A restart kills the waiting Playwright thread and its browser, so none of
+    those requests can be approved anymore. Log each as Skipped once at startup.
+    """
+    count = 0
+    try:
+        if not os.path.isfile(_PENDING_FILE):
+            return 0
+        with open(_PENDING_FILE, "r", encoding="utf-8") as f:
+            items = json.load(f)
+        if isinstance(items, list):
+            for item in items:
+                url = (item or {}).get("job_url") if isinstance(item, dict) else ""
+                if not url:
+                    continue
+                count += 1
+                if skip_fn is not None:
+                    try:
+                        skip_fn(url, "Approval lost due to service restart (not submitted)")
+                    except Exception as exc:
+                        print(f"[Approval] Startup skip log failed: {str(exc)[:100]}")
+        try:
+            os.remove(_PENDING_FILE)
+        except OSError:
+            pass
+    except Exception as exc:
+        print(f"[Approval] Startup reconciliation failed: {str(exc)[:100]}")
+    return count
 
 
 def _purge_unlocked() -> None:
@@ -95,6 +152,7 @@ def resolve_request(req_id: str, decision: str, actor: str = "dashboard",
         req.decision = decision
         req.decided_by = actor
         req.event.set()
+        _persist_unlocked()
     if bot is not None:
         if call is not None:
             try:
@@ -123,6 +181,7 @@ def wait_for_decision(req: ApplyApprovalRequest, keep_alive: Optional[Callable[[
                     req.decision = "timeout"
                     req.decided_by = "timeout"
                 req.event.set()
+                _persist_unlocked()
             return req.decision or "timeout"
         if req.event.wait(min(5.0, remaining)):
             return req.decision or "timeout"
@@ -219,6 +278,10 @@ def send_telegram_preview(bot, chat_id, req: ApplyApprovalRequest, proof_path: s
     ensure_callback_handler(bot)
     markup = build_markup(req.id)
     text = (caption or f"📝 Approve application?\n{req.title or req.job_url[:80]}")[:900]
+    # Set chat_id before sending so a fast callback click is still chat-guarded.
+    with _REGISTRY_LOCK:
+        req.chat_id = str(chat_id)
+        _persist_unlocked()
     msg_id = None
     try:
         if proof_path and os.path.isfile(proof_path):
@@ -236,4 +299,5 @@ def send_telegram_preview(bot, chat_id, req: ApplyApprovalRequest, proof_path: s
     with _REGISTRY_LOCK:
         req.chat_id = str(chat_id)
         req.message_id = msg_id
+        _persist_unlocked()
     return msg_id

@@ -16,8 +16,6 @@ import time
 import asyncio
 import threading
 from contextlib import contextmanager
-from datetime import datetime
-from pathlib import Path
 from dotenv import load_dotenv
 
 RECEIPT_FILE = "applier_receipts.json"
@@ -77,7 +75,6 @@ load_dotenv(override=False)
 try:
     from browser_use.agent.service import Agent
     from browser_use.llm.google import ChatGoogle
-    from browser_use.browser.session import BrowserSession
     BROWSER_USE_AVAILABLE = True
     _IMPORT_ERROR = None
 except Exception as e:
@@ -118,7 +115,10 @@ class BrowserUseJobApplier:
         # employers with no human confirmation and no undo.
         self.dry_run = dry_run
         self.profile = self._load_profile()
-        self.gemini_key = os.getenv("GEMINI_API_KEY", "")
+        # Comma-separated GEMINI_API_KEY mirrors main.py's GEMINI_API_KEYS pool:
+        # a rejected/rate-limited key can be rotated inside the AI applier too.
+        self.gemini_keys = [k.strip() for k in str(os.getenv("GEMINI_API_KEY", "")).split(",") if k.strip()]
+        self.gemini_key = self.gemini_keys[0] if self.gemini_keys else ""
 
     def _load_profile(self) -> dict:
         """Loads candidate profile data from profile.json.
@@ -274,7 +274,10 @@ Instructions for the Application:
                 "job_url": job_url
             }
 
-        if not self.gemini_key:
+        keys = list(self.gemini_keys)
+        if self.gemini_key and self.gemini_key not in keys:
+            keys.insert(0, self.gemini_key)
+        if not keys:
             return {
                 "status": "error",
                 "message": "GEMINI_API_KEY is not set in environment or .env",
@@ -295,21 +298,15 @@ Instructions for the Application:
         print(f"🔗 URL: {job_url}")
         print("=" * 60)
 
-        # Initialize LLM
-        llm = ChatGoogle(
-            model=self.model_name,
-            api_key=self.gemini_key,
-            temperature=0.2
-        )
-
         available_files = [self.resume_path] if os.path.exists(self.resume_path) else []
 
         step_counter = [0]
         last_screenshot_b64 = [""]
         async def on_step(state, output, step_idx):
             step_counter[0] += 1
-            thought = getattr(output, "current_state", {}).get("thought", "") if hasattr(output, "current_state") else ""
-            print(f"  [Step {step_counter[0]}] {thought[:100]}")
+            cur_state = getattr(output, "current_state", None)
+            thought = (cur_state or {}).get("thought", "") if isinstance(cur_state, dict) else getattr(cur_state, "thought", "")
+            print(f"  [Step {step_counter[0]}] {str(thought or '')[:100]}")
             # Keep the latest browser screenshot as a fallback proof source.
             try:
                 shot = getattr(state, "screenshot", None)
@@ -323,54 +320,78 @@ Instructions for the Application:
                 except Exception:
                     pass
 
-        try:
-            agent = Agent(
-                task=task_prompt,
-                llm=llm,
-                use_vision=True,
-                available_file_paths=available_files,
-                register_new_step_callback=on_step,
-                max_actions_per_step=4,
-                directly_open_url=True,
-                sensitive_data={
-                    "email": self.profile.get("email", ""),
-                    "phone": self.profile.get("phone", "")
-                }
-            )
+        for key_idx, api_key in enumerate(keys):
+            try:
+                llm = ChatGoogle(
+                    model=self.model_name,
+                    api_key=api_key,
+                    temperature=0.2
+                )
+                agent = Agent(
+                    task=task_prompt,
+                    llm=llm,
+                    use_vision=True,
+                    available_file_paths=available_files,
+                    register_new_step_callback=on_step,
+                    max_actions_per_step=4,
+                    directly_open_url=True,
+                    sensitive_data={
+                        "email": self.profile.get("email", ""),
+                        "phone": self.profile.get("phone", "")
+                    }
+                )
 
-            # Run agent loop
-            history = await agent.run(max_steps=18)
-            duration = int(time.time() - start_time)
+                # Run agent loop
+                history = await agent.run(max_steps=18)
+                duration = int(time.time() - start_time)
 
-            # Persist the last browser screenshot for F3 proof + Telegram preview.
-            self._save_history_screenshot(history, screenshot_path, last_screenshot_b64[0])
+                # Persist the last browser screenshot for F3 proof + Telegram preview.
+                self._save_history_screenshot(history, screenshot_path, last_screenshot_b64[0])
 
-            is_done = bool(history.is_done()) if hasattr(history, "is_done") else False
-            final_result = history.final_result() if hasattr(history, "final_result") else ""
-            result_text = str(final_result).strip() if final_result is not None else ""
-            lower_text = result_text.lower()
-            # browser-use can mark history "done" after repeated API/auth failures,
-            # CAPTCHA walls, or an explicit "could not submit" narrative — require a
-            # real submission confirmation before recording an Applied row.
-            agent_failed = (
-                not result_text
-                or any(p in lower_text for p in _SUBMISSION_FAILURE_PHRASES)
-                or (step_counter[0] == 0 and
-                    not any(p in lower_text for p in _SUBMISSION_CONFIRM_PHRASES))
-            )
-            confirmed = (
-                is_done and not agent_failed and not self.dry_run
-                and any(p in lower_text for p in _SUBMISSION_CONFIRM_PHRASES)
-            )
+                is_done = bool(history.is_done()) if hasattr(history, "is_done") else False
+                final_result = history.final_result() if hasattr(history, "final_result") else ""
+                result_text = str(final_result).strip() if final_result is not None else ""
+                lower_text = result_text.lower()
+                # browser-use can mark history "done" after repeated API/auth failures,
+                # CAPTCHA walls, or an explicit "could not submit" narrative — require a
+                # real submission confirmation before recording an Applied row.
+                agent_failed = (
+                    not result_text
+                    or any(p in lower_text for p in _SUBMISSION_FAILURE_PHRASES)
+                    or (step_counter[0] == 0 and
+                        not any(p in lower_text for p in _SUBMISSION_CONFIRM_PHRASES))
+                )
+                confirmed = (
+                    is_done and not agent_failed and not self.dry_run
+                    and any(p in lower_text for p in _SUBMISSION_CONFIRM_PHRASES)
+                )
 
-            # A dry run never submitted anything, so it must not be recorded as applied
-            # or the dedup list would suppress the real attempt later.
-            if self.dry_run:
+                # A dry run never submitted anything, so it must not be recorded as applied
+                # or the dedup list would suppress the real attempt later.
+                if self.dry_run:
+                    return {
+                        "status": "error" if agent_failed else "dry_run",
+                        "dry_run": True,
+                        "submitted": False,
+                        "message": result_text or "AI agent stopped before filling the form (check GEMINI_API_KEY)",
+                        "duration_seconds": duration,
+                        "steps_taken": step_counter[0],
+                        "job_url": job_url,
+                        "company": company,
+                        "role": job_title,
+                        "screenshot": screenshot_path if os.path.exists(screenshot_path) else None
+                    }
+
+                # Only record when the agent actually confirmed task completion.
+                # "incomplete" (is_done=False) or a failed run must never be logged Applied.
+                if confirmed:
+                    self._record_applied_job(job_url, job_title or "Software Developer", company or "Company", "Auto-Applied via Browser-Use AI Agent")
+
                 return {
-                    "status": "error" if agent_failed else "dry_run",
-                    "dry_run": True,
-                    "submitted": False,
-                    "message": result_text or "AI agent stopped before filling the form (check GEMINI_API_KEY)",
+                    "status": "success" if confirmed else "incomplete",
+                    "dry_run": False,
+                    "submitted": bool(confirmed),
+                    "message": result_text or "AI agent did not confirm submission",
                     "duration_seconds": duration,
                     "steps_taken": step_counter[0],
                     "job_url": job_url,
@@ -379,33 +400,24 @@ Instructions for the Application:
                     "screenshot": screenshot_path if os.path.exists(screenshot_path) else None
                 }
 
-            # Only record when the agent actually confirmed task completion.
-            # "incomplete" (is_done=False) or a failed run must never be logged Applied.
-            if confirmed:
-                self._record_applied_job(job_url, job_title or "Software Developer", company or "Company", "Auto-Applied via Browser-Use AI Agent")
-
-            return {
-                "status": "success" if confirmed else "incomplete",
-                "dry_run": False,
-                "submitted": bool(confirmed),
-                "message": result_text or "AI agent did not confirm submission",
-                "duration_seconds": duration,
-                "steps_taken": step_counter[0],
-                "job_url": job_url,
-                "company": company,
-                "role": job_title,
-                "screenshot": screenshot_path if os.path.exists(screenshot_path) else None
-            }
-
-        except Exception as e:
-            print(f"⚠️ [BrowserUse] Execution error: {e}")
-            return {
-                "status": "error",
-                "submitted": False,
-                "message": f"Browser-Use execution error: {str(e)}",
-                "job_url": job_url,
-                "company": company
-            }
+            except Exception as e:
+                err_text = str(e)
+                err_lower = err_text.lower()
+                retryable_key_error = any(p in err_lower for p in (
+                    "api key not valid", "api_key_invalid", "401", "403", "429",
+                    "quota", "rate limit", "permission denied", "unauthorized",
+                ))
+                if retryable_key_error and key_idx < len(keys) - 1:
+                    print(f"⚠️ [BrowserUse] Gemini key #{key_idx + 1}/{len(keys)} rejected — rotating to next key.")
+                    continue
+                print(f"⚠️ [BrowserUse] Execution error: {e}")
+                return {
+                    "status": "error",
+                    "submitted": False,
+                    "message": f"Browser-Use execution error: {err_text}",
+                    "job_url": job_url,
+                    "company": company
+                }
 
     def apply_sync(self, job_url: str, job_title: str = None, company: str = None) -> dict:
         """Synchronous wrapper for thread-based execution (Telegram Bot)."""

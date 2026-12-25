@@ -1249,8 +1249,12 @@ _ATS_COMPANY_PATTERNS = (
     ("bamboohr", re.compile(r"^([A-Za-z0-9_-]+)\.bamboohr\.com$", re.I), None),
     ("jobvite", re.compile(r"^(?:jobs|careers)\.jobvite\.com$", re.I),
      re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
-    ("gh_sub", re.compile(r"^([A-Za-z0-9_-]+)\.greenhouse\.io$", re.I), None),
+    ("gh", re.compile(r"^([A-Za-z0-9_-]+)\.greenhouse\.io$", re.I), None),
 )
+# Shared ATS hosts where the company identity lives in the path, not the subdomain.
+_SHARED_WORKDAY_HOSTS = frozenset({"jobs.myworkdayjobs.com", "myworkdayjobs.com"})
+_GH_EMBED_HOSTS = frozenset({"boards.greenhouse.io", "job-boards.greenhouse.io"})
+_SLUG_RE = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 _TWO_PART_TLDS = (".co.in", ".co.uk", ".com.au", ".co.nz", ".org.in", ".net.in", ".com.br")
 _COMPANY_STATUS_SET = {"applied", "screening", "interview", "offer", "rejected", "ghosted", "withdrawn"}
 _COMPANY_DATE_FORMATS = (
@@ -1273,6 +1277,24 @@ def canonical_company_key(url: str, company: str = "") -> str:
         path = parts.path or ""
     except Exception:
         pass
+
+    # Greenhouse embed widgets (/embed/job_board?for=<slug>, /embed/job_app?for=<slug>)
+    # carry the company in the query string; without this they collapse every
+    # employer into one `gh:job_board` / `gh:job_app` cap key.
+    if host in _GH_EMBED_HOSTS and path.startswith("/embed/"):
+        for k, v in parse_qsl(parts.query):
+            if k.lower() == "for" and _SLUG_RE.match(v.strip()):
+                return f"gh:{v.strip().lower()}"
+        return "gh:embed"
+
+    # Workday's shared aggregator host puts the company in /en-US/<Company>/...
+    if host in _SHARED_WORKDAY_HOSTS:
+        segs = [s for s in path.split("/") if s]
+        for seg in segs[1:]:
+            if seg.lower() not in ("en-us", "job", "jobs"):
+                return f"wd:{seg.lower()}"
+        return "wd:shared"
+
     for prefix, host_re, path_re in _ATS_COMPANY_PATTERNS:
         m = host_re.match(host)
         if not m:
@@ -1345,7 +1367,9 @@ def recent_company_applications(
         return 0
     except Exception as exc:
         print(f"[CompanyCap] Could not read {csv_path}: {exc}")
-        return 0
+        # Propagate so check_company_cap can fail closed instead of silently
+        # disabling the cap when the audit log is unreadable.
+        raise
 
 
 def check_company_cap(
@@ -1371,7 +1395,10 @@ def check_company_cap(
     key = canonical_company_key(url, company)
     if not key:
         return True, ""
-    used = recent_company_applications(key, window_days, csv_path)
+    try:
+        used = recent_company_applications(key, window_days, csv_path)
+    except Exception as exc:
+        return False, f"Company cap check failed (CSV unreadable): {str(exc)[:80]}"
     if used >= max_apps:
         return False, f"Company cap reached ({used} applications in last {int(window_days)} days)"
     return True, ""

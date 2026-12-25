@@ -376,7 +376,10 @@ def matches_filters(
         if locs:
             india_locs = [l for l in locs if l != "remote"]
             matched = any(l in loc_text for l in locs)
-            if matched and "remote" in locs and not any(l in loc_text for l in india_locs):
+            # Only require an India token alongside "remote" when the operator
+            # actually configured India locations; a bare "remote" allowlist
+            # must accept any remote role rather than rejecting everything.
+            if matched and "remote" in locs and india_locs and not any(l in loc_text for l in india_locs):
                 matched = False
             if not matched:
                 return False

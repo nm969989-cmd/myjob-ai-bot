@@ -162,29 +162,61 @@ def run_instahyre_mass_apply(skills="Software Engineer Fresher", max_application
     total_jobs_found = 0
     
     with sync_playwright() as p:
+        browser = None
         is_huggingface = "SPACE_ID" in os.environ
         is_ci = os.getenv("CI") == "true" or os.getenv("GITHUB_ACTIONS") == "true"
         # On Hugging Face, xvfb is running so headless=False is safe. On headless Linux/CI without display, use headless=True
         use_headless = is_ci or (not is_huggingface and os.getenv("HEADFUL", "false").lower() != "true" and sys.platform != "win32")
+        # Persistent context is required for the unpacked MV3 Turnstile
+        # screenX/screenY patcher to load (non-persistent contexts ignore it).
+        launch_kwargs = {
+            "headless": use_headless,
+            "args": ['--no-sandbox', '--disable-blink-features=AutomationControlled'],
+            "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            "viewport": {'width': 1920, 'height': 1080},
+        }
         try:
-            from turnstile_patch import launch_with_extension_fallback
-            browser = launch_with_extension_fallback(
-                p, headless=use_headless,
-                args=['--no-sandbox', '--disable-blink-features=AutomationControlled'])
-        except Exception:
-            browser = p.chromium.launch(headless=use_headless, args=['--no-sandbox', '--disable-blink-features=AutomationControlled'])
+            from turnstile_patch import launch_persistent_context_with_extension, load_for_playwright_context
+            context = launch_persistent_context_with_extension(
+                p, os.path.abspath("instahyre_profile"),
+                launch_kwargs=launch_kwargs, headless=use_headless)
+            load_for_playwright_context(context)
+        except Exception as _ctx_err:
+            print(f"[Instahyre] Persistent context unavailable ({str(_ctx_err)[:100]}); falling back to ephemeral context.")
+            browser = p.chromium.launch(headless=use_headless, args=launch_kwargs["args"])
+            context_args = {
+                "user_agent": launch_kwargs["user_agent"],
+                "viewport": launch_kwargs["viewport"],
+            }
+            auth_file = "instahyre_auth.json"
+            if os.path.exists(auth_file):
+                context_args["storage_state"] = auth_file
+            context = browser.new_context(**context_args)
+
         auth_file = "instahyre_auth.json"
         has_auth = os.path.exists(auth_file)
-        
-        context_args = {
-            "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-            "viewport": {'width': 1920, 'height': 1080}
-        }
+        # Persistent contexts do not accept storage_state=; replay saved cookies
+        # and localStorage onto the persistent context instead.
         if has_auth:
-            context_args["storage_state"] = auth_file
-            
-        context = browser.new_context(**context_args)
-        page = context.new_page()
+            try:
+                with open(auth_file, "r", encoding="utf-8") as _af:
+                    _state = json.load(_af)
+                for _cookie in (_state or {}).get("cookies", []):
+                    try:
+                        context.add_cookies([_cookie])
+                    except Exception:
+                        pass
+                for _origin in (_state or {}).get("origins", []):
+                    _items = [[x.get("name"), x.get("value")] for x in (_origin or {}).get("localStorage", []) if x.get("name")]
+                    if _items:
+                        context.add_init_script(
+                            "try { for (const [k, v] of " + json.dumps(_items)
+                            + ") { localStorage.setItem(k, v); } } catch (e) {}"
+                        )
+            except Exception as _auth_err:
+                print(f"[Instahyre] Could not restore saved session: {str(_auth_err)[:100]}")
+
+        page = context.pages[0] if context.pages else context.new_page()
         stealth_sync(page)
         
         # --- ENHANCEMENT: Advanced Stealth Injection ---
@@ -577,8 +609,11 @@ def run_instahyre_mass_apply(skills="Software Engineer Fresher", max_application
             send_instahyre_results_telegram(applied_jobs_list, total_jobs_found, False)
             return False, error_msg, []
         finally:
-            context.close()
-            browser.close()
+            try:
+                context.close()
+            finally:
+                if browser:
+                    browser.close()
 
 if __name__ == "__main__":
     # Use keyword args so values map to the correct parameters.

@@ -25,7 +25,7 @@ import turnstile_patch
     ("https://acme.teamtailor.com/jobs/42", "tt:acme"),
     ("https://acme.recruitee.com/o/engineer", "recruitee:acme"),
     ("https://acme.successfactors.eu/careers/job/1", "sf:acme"),
-    ("https://acme.greenhouse.io/jobs/7", "gh_sub:acme"),
+    ("https://acme.greenhouse.io/jobs/7", "gh:acme"),
     ("https://jobs.lever.co/paytm/123", "lever:paytm"),
 ])
 def test_canonical_company_key_extended_ats_hosts(url, expected):
@@ -43,6 +43,7 @@ def test_extended_ats_hosts_separate_distinct_companies():
 
 def test_prune_protects_pending_approval_preview(tmp_path, monkeypatch):
     import apply_approval
+    monkeypatch.setattr(apply_approval, "_PENDING_FILE", str(tmp_path / "pending_approvals.json"))
     shots = tmp_path / "screenshots"
     shots.mkdir()
     map_file = tmp_path / "proof_screenshots.json"
@@ -412,3 +413,178 @@ def test_ai_retry_logs_approval_skip(tmp_path, monkeypatch):
             time.sleep(0.05)
     assert logged and logged[0][2] is False, "approval skip must be logged as Skipped"
     assert "Approval skipped" in str(logged[0][3])
+
+
+# ---------------------------------------------------------------------------
+# Third-pass deep audit fixes
+# ---------------------------------------------------------------------------
+
+def test_canonical_company_key_embed_and_shared_workday():
+    # Greenhouse embed widgets carry the company in ?for= — must not collapse
+    # all companies into one gh:job_board / gh:job_app cap key.
+    assert tracker.canonical_company_key(
+        "https://boards.greenhouse.io/embed/job_board?for=databricks") == "gh:databricks"
+    assert tracker.canonical_company_key(
+        "https://job-boards.greenhouse.io/embed/job_app?for=anthropic&gh_jid=456") == "gh:anthropic"
+    assert tracker.canonical_company_key(
+        "https://job-boards.greenhouse.io/databricks/jobs/123") == "gh:databricks"
+    # Shared Workday aggregator host uses /en-US/<Company>/...
+    assert tracker.canonical_company_key(
+        "https://jobs.myworkdayjobs.com/en-US/AcmeCorp/job/Engineer_1") == "wd:acmecorp"
+    assert tracker.canonical_company_key(
+        "https://jobs.myworkdayjobs.com/en-US/OtherCorp/job/Engineer_2") == "wd:othercorp"
+
+
+def test_company_cap_fails_closed_on_unreadable_csv(tmp_path):
+    ok, reason = tracker.check_company_cap(
+        "https://jobs.lever.co/acme/123", csv_path=str(tmp_path))
+    assert ok is False
+    assert "CSV unreadable" in reason
+
+
+def test_matches_filters_remote_only_allows_remote():
+    assert feed.matches_filters(
+        {"title": "Software Engineer", "location": "Remote - India", "posted_ts": 0},
+        locations="remote", max_age_days=0) is True
+    assert feed.matches_filters(
+        {"title": "Software Engineer", "location": "Remote - Brazil", "posted_ts": 0},
+        locations="remote", max_age_days=0) is True
+    assert feed.matches_filters(
+        {"title": "Software Engineer", "location": "Bengaluru", "posted_ts": 0},
+        locations="remote", max_age_days=0) is False
+
+
+def test_approval_timeout_default_and_startup_reconciliation(tmp_path, monkeypatch):
+    import apply_approval
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("APPLY_APPROVAL_TIMEOUT", raising=False)
+    assert apply_approval.approval_timeout_sec() == 180.0
+    pfile = tmp_path / "pending_approvals.json"
+    pfile.write_text(json.dumps([
+        {"id": "abc", "job_url": "https://example.com/j/1"},
+        {"id": "def", "job_url": "https://example.com/j/2"},
+    ]))
+    monkeypatch.setattr(apply_approval, "_PENDING_FILE", str(pfile))
+    skipped = []
+    count = apply_approval.reconcile_on_startup(
+        skip_fn=lambda url, reason: skipped.append((url, reason)))
+    assert count == 2
+    assert [u for u, _ in skipped] == ["https://example.com/j/1", "https://example.com/j/2"]
+    assert all("restart" in r for _, r in skipped)
+    assert not pfile.exists()
+
+
+def test_pending_approval_persisted_and_cleared(tmp_path, monkeypatch):
+    import apply_approval
+    monkeypatch.chdir(tmp_path)
+    pfile = tmp_path / "pending_approvals.json"
+    monkeypatch.setattr(apply_approval, "_PENDING_FILE", str(pfile))
+    with apply_approval._REGISTRY_LOCK:
+        apply_approval._REQUESTS.clear()
+    req = apply_approval.create_request("https://example.com/j/9", title="Dev")
+    assert pfile.exists()
+    assert json.loads(pfile.read_text())[0]["job_url"] == "https://example.com/j/9"
+    assert apply_approval.resolve_request(req.id, "approve") is True
+    assert json.loads(pfile.read_text()) == []
+    apply_approval._REQUESTS.pop(req.id, None)
+
+
+def test_run_playwright_apply_sets_canonical_url_for_proof(tmp_path, monkeypatch):
+    import main
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("ATS_URL_RESOLVE", "1")
+    monkeypatch.setenv("COMPANY_CAP_ENABLED", "0")
+    canonical = "https://job-boards.greenhouse.io/databricks/jobs/999"
+    monkeypatch.setattr(main, "_canonical_ats_url", lambda url: canonical)
+    seen = {}
+
+    def fake_impl(*args, **kwargs):
+        seen["url"] = args[0]
+        seen["canonical"] = getattr(main._APPLY_LOCAL, "canonical_apply_url", "")
+        return True
+
+    monkeypatch.setattr(main, "_run_playwright_apply_impl", fake_impl)
+    assert main.run_playwright_apply("https://wellfound.com/jobs/999") is True
+    assert seen["url"] == canonical
+    assert seen["canonical"] == canonical, "impl must receive canonical URL for proof alias"
+
+
+def test_cap_check_blocks_aggregator_url_targeting_capped_company(tmp_path, monkeypatch):
+    import main
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("ATS_URL_RESOLVE", "1")
+    monkeypatch.setenv("COMPANY_CAP_ENABLED", "1")
+    monkeypatch.setenv("COMPANY_CAP_MAX", "2")
+    csv_file = tmp_path / "applied_jobs_log.csv"
+    canonical = "https://job-boards.greenhouse.io/databricks/jobs/999"
+    with open(csv_file, "w", encoding="utf-8") as f:
+        f.write("Date,Job Title,URL,Status,Notes\n")
+        for i in (1, 2):
+            f.write(f"2026-12-25 10:00:00,Dev,{canonical.replace('999', str(i))},Applied,ok\n")
+    monkeypatch.setattr(main, "_canonical_ats_url", lambda url: canonical)
+    ok, reason = main._cap_check_url_and_canonical(
+        "https://wellfound.com/jobs/aggregator-999", canonical=canonical)
+    assert ok is False
+    assert "Company cap reached" in reason
+
+
+def test_ai_retry_busy_is_logged_as_skipped(tmp_path, monkeypatch):
+    import main
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("COMPANY_CAP_ENABLED", "0")
+    fake_py = tmp_path / "fake_applier_python"
+    fake_py.write_text("#!/bin/sh\n")
+    fake_py.chmod(0o755)
+    monkeypatch.setenv("APPLIER_PYTHON", str(fake_py))
+    monkeypatch.setattr(main, "run_ai_agent_apply", lambda *a, **kw: {
+        "status": "busy", "submitted": False,
+        "message": "Another browser application is running"})
+    logged = []
+    monkeypatch.setattr(main, "log_job", lambda *a, **kw: logged.append(a))
+    monkeypatch.setattr(main, "DASHBOARD_TOKEN", "offline-admin")
+    with main.app.test_client() as client:
+        client.post("/api/ai_retry", json={"url": "https://example.com/ai/busy"},
+                    headers={"X-Admin-Token": "offline-admin"})
+        for _ in range(30):
+            if logged:
+                break
+            import time
+            time.sleep(0.05)
+    assert logged and logged[0][2] is False
+    assert "busy" in str(logged[0][3]).lower()
+
+
+def test_browser_use_rotates_gemini_keys_on_auth_error(tmp_path, monkeypatch):
+    import asyncio
+    import browser_use_applier as bu
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(bu, "BROWSER_USE_AVAILABLE", True)
+    (tmp_path / "profile.json").write_text(json.dumps(
+        {"full_name": "Test Person", "email": "t@example.com", "phone": "+91 9000000000"}))
+    tried = []
+
+    def fake_chat_google(**kw):
+        tried.append(kw["api_key"])
+        if kw["api_key"] == "bad-key":
+            raise RuntimeError("400 API key not valid")
+        return object()
+
+    class FakeHistory:
+        def is_done(self): return True
+        def final_result(self): return "Application submitted successfully"
+        def screenshot_paths(self, **kw): return []
+        def screenshots(self, **kw): return []
+
+    class FakeAgent:
+        def __init__(self, **kwargs): pass
+        async def run(self, **kwargs): return FakeHistory()
+
+    monkeypatch.setattr(bu, "ChatGoogle", fake_chat_google, raising=False)
+    monkeypatch.setattr(bu, "Agent", FakeAgent, raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "bad-key,good-key")
+    applier = bu.BrowserUseJobApplier(dry_run=False)
+    monkeypatch.setattr(applier, "_record_applied_job", lambda *a: None)
+    res = asyncio.run(applier.apply_async("https://example.com/j/1", "Dev", "Acme"))
+    assert tried == ["bad-key", "good-key"]
+    assert res["status"] == "success" and res["submitted"] is True

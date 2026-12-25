@@ -49,6 +49,7 @@ cold_email_log.json
 ats_url_cache.json
 ats_boards.json
 ats_feed_state.json
+pending_approvals.json
 
 # Application lifecycle tracker (funnel, follow-ups, interviews)
 application_tracker.json

@@ -693,6 +693,19 @@ def _start_background_workers():
         print("[Workers] Skipping background apply/retry/ATS workers (MYJOB_SKIP_BG_WORKERS set).")
         return
     _BG_WORKERS_STARTED = True
+    try:
+        import apply_approval
+        # Never log test-created pending approvals into the real CSV during pytest.
+        if "pytest" not in sys.modules:
+            _lost = apply_approval.reconcile_on_startup(
+                skip_fn=lambda url, reason: log_job(url, "Approval lost on restart", False, reason)
+            )
+        else:
+            _lost = 0
+        if _lost:
+            print(f"[Approval] Logged {_lost} in-flight approval(s) as Skipped on startup.")
+    except Exception as _rec_err:
+        print(f"[Approval] Startup reconciliation skipped: {str(_rec_err)[:120]}")
     threading.Thread(target=application_worker, daemon=True, name="Application Worker").start()
     if retry_fallback.env_flag("RETRY_WORKER_AUTOSTART", True):
         threading.Thread(target=retry_worker_loop, daemon=True, name="Retry Worker").start()
@@ -2270,6 +2283,35 @@ def _default_submit_selector(page):
     return "button[type='submit'], input[type='submit']"
 
 
+def _canonical_ats_url(url: str) -> str:
+    """Resolve aggregator/career-page links to canonical ATS URLs; never raises."""
+    if os.getenv("ATS_URL_RESOLVE", "1").strip().lower() in ("0", "false", "no", "off"):
+        return url
+    try:
+        from ats_url_resolver import resolve_ats_url
+        return resolve_ats_url(url) or url
+    except Exception:
+        return url
+
+
+def _cap_check_url_and_canonical(url: str, force: bool = False, canonical: str = "") -> tuple[bool, str]:
+    """Enforce the company cap on both the raw URL and its canonical ATS URL."""
+    if force:
+        return True, ""
+    try:
+        from application_tracker import check_company_cap
+        ok, reason = check_company_cap(url)
+        if not ok:
+            return False, reason
+        canonical = canonical or _canonical_ats_url(url)
+        if canonical and canonical != url:
+            return check_company_cap(canonical)
+        return True, ""
+    except Exception as exc:
+        print(f"[CompanyCap] Check failed (fail-open): {str(exc)[:120]}")
+        return True, ""
+
+
 def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False, force=False,
                          require_approval=None):
     """
@@ -2286,17 +2328,19 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False,
     _APPLY_LOCAL.approval_skipped = False
     _APPLY_LOCAL.approval_reason = ""
     _APPLY_LOCAL.approval_done_for = ""
-    if not force:
-        try:
-            from application_tracker import check_company_cap
-            _cap_ok, _cap_reason = check_company_cap(job_url)
-            if not _cap_ok:
-                _APPLY_LOCAL.blocked_by_cap = True
-                _APPLY_LOCAL.blocked_reason = _cap_reason
-                print(f"[CompanyCap] Skipping {job_url[:80]}: {_cap_reason}")
-                return False
-        except Exception as _cap_err:
-            print(f"[CompanyCap] Check skipped: {str(_cap_err)[:120]}")
+    _APPLY_LOCAL.canonical_apply_url = ""
+    apply_url = _canonical_ats_url(job_url)
+    _APPLY_LOCAL.canonical_apply_url = apply_url
+    if apply_url != job_url:
+        print(f"[ATS Resolver] Canonical ATS URL: {job_url[:90]} -> {apply_url[:90]}")
+    # Check cap on BOTH the submitted URL and its canonical ATS URL so an
+    # aggregator/career-page link cannot bypass the employer's quota.
+    _cap_ok, _cap_reason = _cap_check_url_and_canonical(job_url, force=force, canonical=apply_url)
+    if not _cap_ok:
+        _APPLY_LOCAL.blocked_by_cap = True
+        _APPLY_LOCAL.blocked_reason = _cap_reason
+        print(f"[CompanyCap] Skipping {job_url[:80]}: {_cap_reason}")
+        return False
     if not job_description or len(str(job_description)) <= 80:
         try:
             from ats_board_feed import get_cached_jd
@@ -2305,16 +2349,6 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False,
                 job_description = _cached_jd
         except Exception:
             pass
-    apply_url = job_url
-    if os.getenv("ATS_URL_RESOLVE", "1").strip().lower() not in ("0", "false", "no"):
-        try:
-            from ats_url_resolver import resolve_ats_url
-            _resolved = resolve_ats_url(job_url)
-            if _resolved and _resolved != job_url:
-                print(f"[ATS Resolver] Canonical ATS URL: {job_url[:90]} -> {_resolved[:90]}")
-                apply_url = _resolved
-        except Exception as _ats_err:
-            print(f"[ATS Resolver] Resolution skipped ({str(_ats_err)[:100]}); using original URL.")
     if not _APPLY_LOCK.acquire(blocking=False):
         _APPLY_LOCAL.deferred_busy = True
         print(f"[Browser] Another application run is already active; deferring {job_url[:80]} to retry queue.")
@@ -3889,6 +3923,9 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                 # Pause the owning Playwright thread before clicking Submit.
                 # Telegram + dashboard handlers only set a threading.Event and
                 # never touch the page object from another thread.
+                # NOTE: the global _APPLY_LOCK stays held here because the live
+                # Playwright page/profile belongs to this thread; APPLY_APPROVAL_TIMEOUT
+                # (default 180s) bounds how long the rest of the queue is paused.
                 _need_approval = False
                 try:
                     import apply_approval
@@ -4178,8 +4215,9 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
             try:
                 import proof_store
                 proof_store.record_screenshot(job_url, success_screenshot_path, "applied")
-                if apply_url and apply_url != job_url:
-                    proof_store.record_screenshot(apply_url, success_screenshot_path, "applied")
+                _canonical_proof_url = getattr(_APPLY_LOCAL, "canonical_apply_url", "") or job_url
+                if _canonical_proof_url != job_url:
+                    proof_store.record_screenshot(_canonical_proof_url, success_screenshot_path, "applied")
             except Exception as _ps_ok_err:
                 print(f"[Proof] Screenshot bookkeeping skipped: {_ps_ok_err}")
             
@@ -5982,7 +6020,7 @@ def home():
                 except Exception:
                     proof_badge = ""
                 ai_retry_btn = ""
-                if lifecycle == "failed" and urlsplit(str(url)).scheme in ("http", "https"):
+                if lifecycle in ("failed", "skipped", "alerted") and urlsplit(str(url)).scheme in ("http", "https"):
                     ai_retry_btn = (f'<button type="button" data-ai-url="{escape(url, quote=True)}" '
                                     f'onclick="aiRetry(this.dataset.aiUrl)" title="Retry with Browser-Use AI agent" '
                                     f'class="px-2 py-1 bg-indigo-600/30 hover:bg-indigo-500 border border-indigo-500/50 rounded text-xs text-indigo-200 hover:text-white transition-all mr-1">🤖 AI Retry</button>')
@@ -6223,14 +6261,10 @@ def api_manual_apply():
         if not _normalize_http_url(final_url):
             return {"status": "error", "message": "Invalid resolved URL"}
         if not force:
-            try:
-                from application_tracker import check_company_cap
-                _cap_ok, _cap_reason = check_company_cap(final_url)
-                if not _cap_ok:
-                    log_job(final_url, "Web Dashboard /apply", False, _cap_reason)
-                    return {"status": "skipped", "skipped": True, "message": _cap_reason}
-            except Exception as _cap_err:
-                print(f"[CompanyCap] Dashboard check failed (fail-open): {str(_cap_err)[:120]}")
+            _cap_ok, _cap_reason = _cap_check_url_and_canonical(final_url)
+            if not _cap_ok:
+                log_job(final_url, "Web Dashboard /apply", False, _cap_reason)
+                return {"status": "skipped", "skipped": True, "message": _cap_reason}
         print(f"[Dashboard] Manual apply initiated for {final_url}")
         
         def run():
@@ -6417,15 +6451,14 @@ def run_ai_agent_apply(job_url, job_title=None, company=None, dry_run=True,
         return {"status": "no_ai_key", "submitted": False,
                 "message": "GEMINI_API_KEY is required for Browser-Use AI Agent (Groq alone does not power it)"}
 
+    # Resolve to a canonical ATS URL first so the AI agent uses the cleanest
+    # direct form URL and the company cap cannot be bypassed via an aggregator.
+    _target_url = _canonical_ats_url(job_url)
+    if _target_url != job_url:
+        print(f"[AI Retry] Canonical ATS URL: {job_url[:90]} -> {_target_url[:90]}")
+
     def _cap_allows():
-        if force:
-            return True, ""
-        try:
-            from application_tracker import check_company_cap
-            return check_company_cap(job_url)
-        except Exception as _cap_err:
-            print(f"[AI Retry] Company cap check failed (fail-open): {str(_cap_err)[:120]}")
-            return True, ""
+        return _cap_check_url_and_canonical(job_url, force=force, canonical=_target_url)
 
     _cap_ok, _cap_reason = _cap_allows()
     if not _cap_ok:
@@ -6452,7 +6485,7 @@ def run_ai_agent_apply(job_url, job_title=None, company=None, dry_run=True,
         try:
             _preview_timeout = float(os.getenv("APPLY_APPROVAL_AI_PREVIEW_TIMEOUT", "180"))
             _pre = _run_ai_agent_once(
-                job_url, job_title, company, True,
+                _target_url, job_title, company, True,
                 BROWSER_USE_AVAILABLE, BrowserUseJobApplier, timeout_sec=_preview_timeout)
             _preview_file = _pre.get("proof_file")
         except Exception as _pre_err:
@@ -6465,7 +6498,7 @@ def run_ai_agent_apply(job_url, job_title=None, company=None, dry_run=True,
         try:
             import apply_approval
             _req = apply_approval.create_request(
-                job_url,
+                _target_url,
                 title=str(job_title or "")[:120],
                 company=str(company or "")[:120],
             )
@@ -6508,7 +6541,7 @@ def run_ai_agent_apply(job_url, job_title=None, company=None, dry_run=True,
     playwright_active = True
     try:
         return _run_ai_agent_once(
-            job_url, job_title, company, dry_run,
+            _target_url, job_title, company, dry_run,
             BROWSER_USE_AVAILABLE, BrowserUseJobApplier)
     except Exception as exc:
         return {"status": "error", "submitted": False, "message": f"AI agent error: {str(exc)[:200]}"}
@@ -6534,14 +6567,10 @@ def api_ai_retry():
     _approval_override = ({"require_approval": bool(data.get("require_approval"))}
                           if isinstance(data.get("require_approval"), bool) else {})
     if not force:
-        try:
-            from application_tracker import check_company_cap
-            _cap_ok, _cap_reason = check_company_cap(final_url)
-            if not _cap_ok:
-                log_job(final_url, "AI Agent Retry", False, _cap_reason)
-                return {"status": "skipped", "skipped": True, "message": _cap_reason}
-        except Exception as _cap_err:
-            print(f"[AI Retry] Company cap check failed (fail-open): {str(_cap_err)[:120]}")
+        _cap_ok, _cap_reason = _cap_check_url_and_canonical(final_url)
+        if not _cap_ok:
+            log_job(final_url, "AI Agent Retry", False, _cap_reason)
+            return {"status": "skipped", "skipped": True, "message": _cap_reason}
     try:
         from browser_use_applier import BROWSER_USE_AVAILABLE
     except Exception:
@@ -6571,6 +6600,11 @@ def api_ai_retry():
         elif st == "skipped" and res.get("approval_skipped"):
             log_job(final_url, "AI Agent Retry", False,
                     str(res.get("message") or "AI approval skipped (not submitted)")[:180])
+        elif st == "busy":
+            # Never leave an approval-gated AI retry invisible when another apply
+            # held _APPLY_LOCK during the preview or live pass.
+            log_job(final_url, "AI Agent Retry", False,
+                    "AI agent busy: " + str(res.get("message") or "another apply active")[:160])
         with _AI_RUN_LOCK:
             _AI_RUN_STATUS[final_url] = {
                 "state": "done", "run_id": run_id, "started_ts": started_ts,
@@ -8727,25 +8761,40 @@ if bot:
             try:
                 final_url = bypass_blog_redirect(url)
                 
-                # 1. Try Browser-Use AI Agent First
+                # 1. Try Browser-Use AI Agent through the shared bridge so the
+                #    company cap, _APPLY_LOCK, approval gate, proof store and
+                #    .venv-applier subprocess are all honored (never call
+                #    BrowserUseJobApplier directly from main's venv).
                 try:
-                    from browser_use_applier import BrowserUseJobApplier, BROWSER_USE_AVAILABLE
-                    if BROWSER_USE_AVAILABLE and os.getenv("GEMINI_API_KEY"):
+                    if os.getenv("GEMINI_API_KEY"):
                         # Submitting is irreversible, so live mode is opt-in.
                         # Default is dry-run: the agent fills the form, screenshots the
                         # review page, and stops. Set BROWSER_USE_DRY_RUN=0 to submit.
                         _bu_dry = os.getenv("BROWSER_USE_DRY_RUN", "1").strip() not in ("0", "false", "False", "no")
-                        applier = BrowserUseJobApplier(dry_run=_bu_dry)
-                        res = applier.apply_sync(final_url, "Software Developer", "Target Employer")
-                        if res.get("status") == "dry_run":
+                        res = run_ai_agent_apply(
+                            final_url, "Software Developer", "Target Employer",
+                            dry_run=_bu_dry, source_label="Telegram /apply")
+                        st = res.get("status") or "error"
+                        if st == "skipped":
+                            if res.get("approval_skipped"):
+                                log_job(final_url, "Telegram /apply", False,
+                                        str(res.get("message") or "AI approval skipped (not submitted)")[:180])
+                            bot.send_message(chat_id, f"⏭ Skipped ({res.get('message', 'Company cap reached')}):\n{final_url}")
+                            return
+                        if st == "busy":
+                            log_job(final_url, "Telegram /apply", False,
+                                    str(res.get("message") or "AI agent busy (another apply active)")[:180])
+                            bot.send_message(chat_id, f"⏳ Another application is running — AI apply not started for:\n{final_url}")
+                            return
+                        if st == "dry_run":
                             try:
                                 bot.send_message(chat_id, "🧪 <b>Dry run complete</b> — the form was filled but <b>not submitted</b>.\n\n"
                                                          f"Steps: {res.get('steps_taken', 0)} · {res.get('duration_seconds', 0)}s\n\n"
                                                          f"<i>{html.escape(str(res.get('message', ''))[:600])}</i>", parse_mode="HTML")
                             except Exception:
                                 pass
-                        
-                        if res.get("status") == "success" and res.get("submitted", True):
+                            return
+                        if st == "success" and res.get("submitted", True):
                             confirm_card = (
                                 f"🎉 <b>AI APPLICATION SUBMITTED!</b> 🚀\n"
                                 f"━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -8756,18 +8805,17 @@ if bot:
                                 f"━━━━━━━━━━━━━━━━━━━━━━\n"
                                 f"✅ <i>Logged to applied_jobs.json & applied_jobs_log.csv</i>"
                             )
-                            bot.send_message(message.chat.id, confirm_card, parse_mode="HTML")
-                            
+                            bot.send_message(chat_id, confirm_card, parse_mode="HTML")
+
                             ss = res.get("screenshot")
                             if ss and os.path.exists(ss):
                                 try:
                                     with open(ss, "rb") as photo_file:
-                                        bot.send_photo(message.chat.id, photo_file, caption="📸 Proof of Submission")
+                                        bot.send_photo(chat_id, photo_file, caption="📸 Proof of Submission")
                                 except Exception as ss_err:
                                     print(f"[BrowserUse] Screenshot send notice: {ss_err}")
                             return
-                        else:
-                            print(f"[BrowserUse] Concluded with: {res.get('message')}. Proceeding with standard fallback.")
+                        print(f"[BrowserUse] Concluded with: {res.get('message')}. Proceeding with standard fallback.")
                 except Exception as bu_err:
                     print(f"[BrowserUse] Notice: {bu_err}")
 
