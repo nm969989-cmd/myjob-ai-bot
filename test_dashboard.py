@@ -505,3 +505,57 @@ def test_cloud_summary_markdown_fallback_keeps_delivery_contract(monkeypatch):
         assert False, 'expected exception'
     except RuntimeError as e:
         assert 'network down' in str(e)
+
+
+def test_regex_fallback_uses_profile_salary_and_notice_period_not_hardcoded_zero():
+    from unittest.mock import MagicMock
+    from bot_optimizer import apply_regex_fallback
+    prof = {
+        "full_name": "Test Person", "email": "t@example.com", "phone": "+91 9000000000",
+        "current_salary": "₹4.5 LPA", "expected_salary": "₹8.0 LPA", "notice_period": "30 Days",
+    }
+    elements = {}
+
+    def make_el(name):
+        state = {"name": name, "value": "", "attrs": {}}
+        loc = MagicMock()
+        loc.first = loc
+        loc.count.return_value = 1
+        loc.is_visible.return_value = True
+        loc.is_disabled.return_value = False
+        loc.fill.side_effect = lambda v: state.__setitem__("value", v)
+        def _eval(js, v=None):
+            if v is not None:
+                state["value"] = v
+            state["attrs"]["data-myjob-prefilled"] = "1"
+        loc.evaluate.side_effect = _eval
+        loc.get_attribute.side_effect = lambda k: state["attrs"].get(k)
+        elements[name] = (loc, state)
+        return loc
+
+    locs = {}
+    def _get_locator(sel):
+        if "notice" in sel:
+            key = "notice_period"
+        elif "current" in sel:
+            key = "current_ctc"
+        elif "expected" in sel:
+            key = "expected_ctc"
+        elif "salary" in sel or "ctc" in sel:
+            # Generic selector -> first unfilled generic matches expected element here;
+            # if current already filled, anti-overwrite check must protect it.
+            key = "current_ctc"
+        else:
+            return MagicMock(**{"first.count.return_value": 0})
+        if key not in locs:
+            locs[key] = make_el(key)
+        return locs[key]
+
+    page = MagicMock()
+    page.frames = []
+    page.locator.side_effect = _get_locator
+    apply_regex_fallback(page, prof)
+    vals = {k: v[1]["value"] for k, v in elements.items()}
+    assert vals.get("current_ctc") == "₹4.5 LPA"
+    assert vals.get("expected_ctc") == "₹8.0 LPA"
+    assert vals.get("notice_period") == "30 Days"

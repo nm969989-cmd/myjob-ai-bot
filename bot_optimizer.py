@@ -267,16 +267,29 @@ STANDARD_FIELD_MAP = [
                    "input[placeholder*='years of experience']"],
      "profile_key": "experience_years", "type": "text"},
 
-    # ── Salary (always answer '0' / 'As per industry standard') ──
+    # ── Salary / CTC (profile-driven; specific current/expected before generic) ──
+    {"selectors": ["input[name*='current_ctc']", "input[name*='current_salary']",
+                   "input[name*='currentSalary']", "input[name*='present_ctc']",
+                   "input[id*='current_ctc']", "input[id*='current_salary']",
+                   "input[placeholder*='Current CTC']", "input[placeholder*='Current Salary']"],
+     "profile_key": "current_salary", "fallback_value": "0", "type": "text"},
+
+    {"selectors": ["input[name*='expected_ctc']", "input[name*='expected_salary']",
+                   "input[name*='expectedSalary']", "input[name*='expected'][name*='ctc']",
+                   "input[id*='expected_ctc']", "input[id*='expected_salary']",
+                   "input[placeholder*='Expected CTC']", "input[placeholder*='Expected Salary']"],
+     "profile_key": "expected_salary", "fallback_value": "As per industry standard", "type": "text"},
+
     {"selectors": ["input[name*='salary']", "input[name*='ctc']",
-                   "input[id*='salary']", "input[placeholder*='Expected CTC']",
-                   "input[placeholder*='Salary']", "input[placeholder*='salary']"],
-     "profile_key": None, "static_value": "0", "type": "text"},
+                   "input[id*='salary']", "input[id*='ctc']",
+                   "input[placeholder*='Salary']", "input[placeholder*='salary']",
+                   "input[placeholder*='CTC']"],
+     "profile_key": "expected_salary", "fallback_value": "As per industry standard", "type": "text"},
 
     # ── Notice period ─────────────────────────────────────────
     {"selectors": ["input[name*='notice']", "input[id*='notice']",
                    "input[placeholder*='Notice']", "input[placeholder*='notice period']"],
-     "profile_key": None, "static_value": "Immediate", "type": "text"},
+     "profile_key": "notice_period", "fallback_value": "Immediate", "type": "text"},
 ]
 
 
@@ -319,7 +332,8 @@ def apply_regex_fallback(page, profile: dict) -> list:
     for field in STANDARD_FIELD_MAP:
         value = (
             field.get("static_value")
-            or _profile.get(field.get("profile_key", ""), "")
+            or (_profile.get(field.get("profile_key") or "", "") if field.get("profile_key") else "")
+            or field.get("fallback_value", "")
         )
         if not value and field.get("profile_key") == "location":
             value = _profile.get("location") or ", ".join(
@@ -341,6 +355,9 @@ def apply_regex_fallback(page, profile: dict) -> list:
                         continue
                     if el.is_disabled():
                         continue
+                    if el.get_attribute("data-myjob-prefilled") == "1":
+                        done_for_field = True
+                        break
 
                     # Clear then fill
                     el.click(delay=random.randint(30, 80))
@@ -522,9 +539,9 @@ def _profile_answer_for_question(q_lower: str, profile: dict) -> str:
     """
     if not isinstance(profile, dict) or not profile:
         return ""
-    if re.search(r'\b(?:expected\s*ctc|expected\s*salary|salary\s*expectation|compensation\s*expectation|desired\s*salary|expected\s*pay)\b', q_lower):
+    if re.search(r'\b(?:expected[\s_]*ctc|expected[\s_]*salary|salary[\s_]*expectation|compensation[\s_]*expectation|desired[\s_]*salary|expected[\s_]*pay)\b', q_lower):
         return str(profile.get("expected_salary") or profile.get("expected_ctc") or "").strip()
-    if re.search(r'\b(?:current\s*ctc|current\s*salary|current\s*fixed|present\s*salary)\b', q_lower):
+    if re.search(r'\b(?:current[\s_]*ctc|current[\s_]*salary|current[\s_]*fixed|present[\s_]*salary)\b', q_lower):
         val = str(profile.get("current_salary") or "").strip()
         exp = str(profile.get("experience_years") or "").lower()
         if "fresher" in exp or val.startswith("₹0") or val.startswith("0"):
