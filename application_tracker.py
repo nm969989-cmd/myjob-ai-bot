@@ -1225,3 +1225,140 @@ def outcome_skill_feedback(profile=None, path=None):
         "suggestions": suggestions,
         "samples": samples,
     }
+
+
+# ── Per-company rate limiting (prevents ATS duplicate auto-rejections) ──────
+
+_ATS_COMPANY_PATTERNS = (
+    ("gh", re.compile(r"^(?:job-boards|boards|boards-api)\.greenhouse\.io$", re.I),
+     re.compile(r"^/(?:v1/boards/|embed/)?(?:jobs/)?(?:embed/)?([A-Za-z0-9_-]+)", re.I)),
+    ("lever", re.compile(r"^jobs\.lever\.co$", re.I),
+     re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
+    ("ashby", re.compile(r"^jobs\.ashbyhq\.com$", re.I),
+     re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
+    ("wd", re.compile(r"^([A-Za-z0-9_-]+)\.wd\d+\.myworkdayjobs\.com$", re.I), None),
+)
+_TWO_PART_TLDS = (".co.in", ".co.uk", ".com.au", ".co.nz", ".org.in", ".net.in", ".com.br")
+_COMPANY_STATUS_SET = {"applied", "screening", "interview", "offer", "rejected", "ghosted", "withdrawn"}
+_COMPANY_DATE_FORMATS = (
+    "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
+    "%d-%b-%Y, %I:%M %p", "%d %b %Y, %I:%M %p", "%d/%m/%Y %H:%M:%S", "%d/%m/%Y",
+)
+
+
+def canonical_company_key(url: str, company: str = "") -> str:
+    """Return a stable company identity for an ATS or direct career URL.
+
+    ATS board slugs are essential here: dozens of distinct employers share
+    ``job-boards.greenhouse.io``, so hostname-only grouping would merge them.
+    """
+    host = ""
+    path = ""
+    try:
+        parts = urlsplit(str(url or "").strip())
+        host = (parts.hostname or "").lower().strip(".")
+        path = parts.path or ""
+    except Exception:
+        pass
+    for prefix, host_re, path_re in _ATS_COMPANY_PATTERNS:
+        m = host_re.match(host)
+        if not m:
+            continue
+        if prefix == "wd":
+            return f"wd:{(m.group(1) or '').lower()}"
+        if path_re:
+            sm = path_re.match(path)
+            if sm and sm.group(1):
+                return f"{prefix}:{sm.group(1).lower()}"
+    if not host:
+        slug = re.sub(r"[^a-z0-9]+", "", str(company or "").lower())
+        return f"c:{slug}" if slug else ""
+    for junk in ("www.", "careers.", "jobs.", "apply.", "job-boards."):
+        if host.startswith(junk):
+            host = host[len(junk):]
+    labels = host.split(".")
+    if len(labels) >= 3 and any(host.endswith(tld) for tld in _TWO_PART_TLDS):
+        return ".".join(labels[-3:])
+    return ":".join(labels[-2:]) if len(labels) >= 2 else host
+
+
+def _parse_company_date(raw: str):
+    raw = str(raw or "").strip()
+    for fmt in _COMPANY_DATE_FORMATS:
+        try:
+            return datetime.strptime(raw, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def recent_company_applications(
+    company_key: str,
+    window_days: float = 7.0,
+    csv_path: str = "applied_jobs_log.csv",
+) -> int:
+    """Count distinct real applications to ``company_key`` within ``window_days``.
+
+    Only Applied / pipeline statuses count; Alerted, Skipped and Failed rows are
+    ignored so alerts and rejected attempts never eat a company's quota.
+    """
+    if not company_key:
+        return 0
+    try:
+        cutoff = datetime.now() - timedelta(days=float(window_days))
+        seen_urls = set()
+        with open(csv_path, "r", encoding="utf-8", errors="replace") as f:
+            rows = list(csv.reader(f))
+        count = 0
+        for row in rows:
+            if len(row) < 4:
+                continue
+            date_str, _title, row_url, status = row[0], row[1], row[2].strip(), row[3].strip()
+            canonical_status = (get_status(row_url) or "").lower() or status.lower()
+            if canonical_status not in _COMPANY_STATUS_SET:
+                continue
+            if canonical_company_key(row_url) != company_key:
+                continue
+            dedup_key = row_url.split("?")[0].rstrip("/")
+            if dedup_key in seen_urls:
+                continue
+            parsed = _parse_company_date(date_str)
+            if parsed is None or parsed < cutoff:
+                continue
+            seen_urls.add(dedup_key)
+            count += 1
+        return count
+    except FileNotFoundError:
+        return 0
+    except Exception as exc:
+        print(f"[CompanyCap] Could not read {csv_path}: {exc}")
+        return 0
+
+
+def check_company_cap(
+    url: str,
+    company: str = "",
+    max_apps: int | None = None,
+    window_days: float | None = None,
+    csv_path: str = "applied_jobs_log.csv",
+) -> tuple[bool, str]:
+    """Return ``(allowed, reason)`` for a proposed application to ``url``."""
+    try:
+        enabled = os.getenv("COMPANY_CAP_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+        if not enabled:
+            return True, ""
+        if max_apps is None:
+            max_apps = int(os.getenv("COMPANY_CAP_MAX", "2"))
+        if window_days is None:
+            window_days = float(os.getenv("COMPANY_CAP_DAYS", "7"))
+        if max_apps <= 0 or window_days <= 0:
+            return True, ""
+    except (TypeError, ValueError):
+        max_apps, window_days = 2, 7.0
+    key = canonical_company_key(url, company)
+    if not key:
+        return True, ""
+    used = recent_company_applications(key, window_days, csv_path)
+    if used >= max_apps:
+        return False, f"Company cap reached ({used} applications in last {int(window_days)} days)"
+    return True, ""

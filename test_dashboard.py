@@ -608,3 +608,68 @@ def test_dashboard_renders_proof_button_when_map_has_entry(dashboard, monkeypatc
     img_resp = client.get(f"/screenshots/{fname}", headers={"X-Admin-Token": "offline-admin"})
     assert img_resp.status_code == 200
     assert img_resp.data[:4] == b"\x89PNG"
+
+
+def test_canonical_company_key_ats_slugs_and_domains():
+    import application_tracker as at
+    assert at.canonical_company_key("https://job-boards.greenhouse.io/databricks/jobs/8998855002") == "gh:databricks"
+    assert at.canonical_company_key("https://boards.greenhouse.io/databricks/jobs/123") == "gh:databricks"
+    assert at.canonical_company_key("https://boards-api.greenhouse.io/v1/boards/anthropic/jobs") == "gh:anthropic"
+    assert at.canonical_company_key("https://jobs.lever.co/meesho/abc-123") == "lever:meesho"
+    assert at.canonical_company_key("https://jobs.ashbyhq.com/sarvam/abc") == "ashby:sarvam"
+    assert at.canonical_company_key("https://mycompany.wd5.myworkdayjobs.com/en-US/MyCompany/jobs/1") == "wd:mycompany"
+    assert at.canonical_company_key("https://careers.razorpay.com/jobs/1") == "razorpay:com"
+    assert at.canonical_company_key("https://company.co.in/careers/1") == "company.co.in"
+
+
+def test_company_cap_counts_only_real_applications_and_honors_toggle(tmp_path, monkeypatch):
+    import application_tracker as at
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("COMPANY_CAP_ENABLED", "1")
+    monkeypatch.setenv("COMPANY_CAP_MAX", "2")
+    monkeypatch.setenv("COMPANY_CAP_DAYS", "7")
+    rows = [
+        ["Date", "Job Title", "URL", "Status", "Notes"],
+        ["2026-12-25 10:00:00", "A", "https://job-boards.greenhouse.io/databricks/jobs/1", "Applied", "x"],
+        ["2026-12-25 10:01:00", "B", "https://job-boards.greenhouse.io/databricks/jobs/2", "Applied", "x"],
+        ["2026-12-25 10:02:00", "C", "https://job-boards.greenhouse.io/databricks/jobs/3", "Alerted", "x"],
+        ["2026-12-25 10:03:00", "D", "https://job-boards.greenhouse.io/databricks/jobs/4", "Skipped", "x"],
+        ["2026-12-25 10:04:00", "E", "https://job-boards.greenhouse.io/databricks/jobs/5", "Failed", "x"],
+        ["2026-01-01 10:00:00", "F", "https://job-boards.greenhouse.io/databricks/jobs/6", "Applied", "old"],
+        ["2026-12-25 10:05:00", "G", "https://job-boards.greenhouse.io/anthropic/jobs/9", "Applied", "x"],
+    ]
+    with open("applied_jobs_log.csv", "w", newline="") as f:
+        csv.writer(f).writerows(rows)
+    assert at.recent_company_applications("gh:databricks") == 2
+    ok, reason = at.check_company_cap("https://job-boards.greenhouse.io/databricks/jobs/new")
+    assert not ok and "Company cap reached" in reason
+    ok2, _ = at.check_company_cap("https://job-boards.greenhouse.io/anthropic/jobs/new")
+    assert ok2
+    monkeypatch.setenv("COMPANY_CAP_ENABLED", "0")
+    assert at.check_company_cap("https://job-boards.greenhouse.io/databricks/jobs/new")[0]
+
+
+def test_manual_apply_endpoint_company_cap_skips_before_browser(dashboard, monkeypatch):
+    module, client = dashboard
+    monkeypatch.setenv("COMPANY_CAP_ENABLED", "1")
+    monkeypatch.setenv("COMPANY_CAP_MAX", "1")
+    with open("applied_jobs_log.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["Date", "Job Title", "URL", "Status", "Notes"])
+        w.writerow(["2026-12-25 10:00:00", "A", "https://jobs.lever.co/testco/old", "Applied", "x"])
+    started = []
+    def _fake_thread(*a, **kw):
+        started.append(kw)
+        from unittest.mock import MagicMock
+        return MagicMock()
+    monkeypatch.setattr(module, "Thread", _fake_thread)
+    r = client.post("/api/manual_apply", json={"url": "https://jobs.lever.co/testco/new"},
+                    headers={"X-Admin-Token": "offline-admin"})
+    assert r.status_code == 200
+    assert r.get_json().get("skipped") is True
+    assert "Company cap" in r.get_json().get("message", "")
+    assert not started
+    r2 = client.post("/api/manual_apply", json={"url": "https://jobs.lever.co/testco/new", "force": True},
+                     headers={"X-Admin-Token": "offline-admin"})
+    assert r2.get_json().get("status") == "success"
+    assert len(started) == 1

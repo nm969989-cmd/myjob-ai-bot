@@ -518,6 +518,9 @@ def application_worker():
             if ok:
                 # log_job also saves the URL to applied_jobs.json (dedup).
                 log_job(job_link, "Auto-applied job from queue", True, "Auto applied from queue")
+            elif getattr(_APPLY_LOCAL, "blocked_by_cap", False):
+                log_job(job_link, "Auto-applied job from queue", False,
+                        getattr(_APPLY_LOCAL, "blocked_reason", "Company cap reached"))
             elif getattr(_APPLY_LOCAL, "deferred_busy", False):
                 print(f"[Queue Worker] Another apply is active for {job_link[:80]} — queued for retry.")
             else:
@@ -2239,14 +2242,29 @@ def _default_submit_selector(page):
     return "button[type='submit'], input[type='submit']"
 
 
-def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False):
+def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False, force=False):
     """
     Public wrapper that guarantees `playwright_active` resets and that EVERY
     unsubmitted outcome (including early Cloudflare/Akamai/network/AI-mapping
     returns) is recorded in the retry queue exactly once.
+
+    ``force=True`` explicitly bypasses the per-company rate cap (manual override).
     """
     global playwright_active
     _APPLY_LOCAL.deferred_busy = False
+    _APPLY_LOCAL.blocked_by_cap = False
+    _APPLY_LOCAL.blocked_reason = ""
+    if not force:
+        try:
+            from application_tracker import check_company_cap
+            _cap_ok, _cap_reason = check_company_cap(job_url)
+            if not _cap_ok:
+                _APPLY_LOCAL.blocked_by_cap = True
+                _APPLY_LOCAL.blocked_reason = _cap_reason
+                print(f"[CompanyCap] Skipping {job_url[:80]}: {_cap_reason}")
+                return False
+        except Exception as _cap_err:
+            print(f"[CompanyCap] Check skipped: {str(_cap_err)[:120]}")
     if not job_description or len(str(job_description)) <= 80:
         try:
             from ats_board_feed import get_cached_jd
@@ -6078,19 +6096,32 @@ def api_manual_apply():
     """Start a Playwright application for a manually supplied job URL."""
     data = request.get_json(silent=True) or {}
     url = _normalize_http_url(data.get("url"))
+    force = bool(data.get("force"))
     if url:
         final_url = bypass_blog_redirect(url)
         if not _normalize_http_url(final_url):
             return {"status": "error", "message": "Invalid resolved URL"}
+        if not force:
+            try:
+                from application_tracker import check_company_cap
+                _cap_ok, _cap_reason = check_company_cap(final_url)
+                if not _cap_ok:
+                    log_job(final_url, "Web Dashboard /apply", False, _cap_reason)
+                    return {"status": "skipped", "skipped": True, "message": _cap_reason}
+            except Exception:
+                pass
         print(f"[Dashboard] Manual apply initiated for {final_url}")
         
         def run():
             if any(domain in final_url.lower() for domain in UNSUPPORTED_DOMAINS):
                 log_job(final_url, "Web Dashboard /apply", False, "Unsupported platform or social media")
                 return
-            success = run_playwright_apply(final_url, "Manual application from Web Dashboard")
+            success = run_playwright_apply(final_url, "Manual application from Web Dashboard",
+                                           **({"force": True} if force else {}))
             if success:
                 log_job(final_url, "Web Dashboard /apply", True, "Manual apply")
+            elif getattr(_APPLY_LOCAL, "blocked_by_cap", False):
+                print(f"[Dashboard] Skipped by company cap: {final_url[:80]}")
             elif getattr(_APPLY_LOCAL, "deferred_busy", False):
                 print(f"[Dashboard] Apply already running — deferred to retry queue: {final_url[:80]}")
             else:
@@ -7593,6 +7624,10 @@ if bot:
                 if success:
                     log_job(final_url, "Telegram alert apply", True, "Applied from Telegram alert button")
                     bot.send_message(chat_id, f"✅ Application submitted for:\n{final_url}")
+                elif getattr(_APPLY_LOCAL, "blocked_by_cap", False):
+                    _reason = getattr(_APPLY_LOCAL, "blocked_reason", "Company cap reached")
+                    log_job(final_url, "Telegram alert apply", False, _reason)
+                    bot.send_message(chat_id, f"⏭ Skipped ({_reason}):\n{final_url}")
                 elif getattr(_APPLY_LOCAL, "deferred_busy", False):
                     bot.send_message(chat_id, f"⏳ Another application is running — queued this job for retry:\n{final_url}")
                 else:
@@ -8251,6 +8286,10 @@ if bot:
                 if success:
                     log_job(final_url, "Manual /apply", True, "Manual apply")
                     bot.send_message(message.chat.id, f"✅ Application submitted for:\n{url}")
+                elif getattr(_APPLY_LOCAL, "blocked_by_cap", False):
+                    _reason = getattr(_APPLY_LOCAL, "blocked_reason", "Company cap reached")
+                    log_job(final_url, "Manual /apply", False, _reason)
+                    bot.send_message(message.chat.id, f"⏭ Skipped ({_reason}):\n{url}")
                 elif getattr(_APPLY_LOCAL, "deferred_busy", False):
                     bot.send_message(message.chat.id, f"⏳ Another application is running — queued this job for retry:\n{url}")
                 else:
