@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-25T18:45:34.099Z",
-  "finished_at": "2026-12-25T18:49:18.089Z",
-  "duration_seconds": 92,
-  "validate_seconds": 132,
+  "started_at": "2026-12-25T19:14:25.061Z",
+  "finished_at": "2026-12-25T19:18:04.032Z",
+  "duration_seconds": 93,
+  "validate_seconds": 126,
   "trigger": "GitHub Actions (push)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 122,
-  "new_jobs": 1,
-  "removed_jobs": 1,
-  "login_required": 1,
+  "verified_jobs": 89,
+  "new_jobs": 10,
+  "removed_jobs": 10,
+  "login_required": 2,
   "validate_stats": {
     "checked": 150,
-    "live": 122,
-    "loginRequired": 1,
-    "dead": 26,
+    "live": 89,
+    "loginRequired": 2,
+    "dead": 27,
     "noSignal": 1,
     "redirected": 0,
     "documents": 19,
-    "unreachable": 0
+    "unreachable": 31
   },
   "source_status": [
     {
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "99 job(s) from 9 search request(s)"
+      "detail": "168 job(s) from 12 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -348,15 +348,15 @@
     "naukri": 170,
     "apna": 151,
     "indeed": 0,
-    "linkedin": 99
+    "linkedin": 168
   },
   "dead_domains": {
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "tnpsc.gov.in": "fetch failed for https://www.tnpsc.gov.in/English/Notification.aspx: fetch failed",
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 172
+  "dropped_records": 202
 }

@@ -1,11 +1,11 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-25T18:45:34.099Z
-- **Finished:** 2026-12-25T18:49:18.089Z
-- **Duration:** 92 s
+- **Started:** 2026-12-25T19:14:25.061Z
+- **Finished:** 2026-12-25T19:18:04.032Z
+- **Duration:** 93 s
 - **Trigger:** GitHub Actions (push)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 122** (kept this run: 150, new: 1, gone since last run: 1)
+- **Live verified jobs: 89** (kept this run: 150, new: 10, gone since last run: 10)
 
 ## Results per source
 
@@ -47,7 +47,7 @@
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
 | apna.co | 2 | :white_check_mark: ok | 78 | 32 | 151 job(s) from 9 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 17 | 32 | 99 job(s) from 9 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 47 | 32 | 168 job(s) from 12 search request(s) |
 | Naukri.com | 2 | :white_check_mark: ok | 51 | 32 | 170 job(s) from 5 search page(s) |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,30 +57,48 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 122 |
+| :white_check_mark: Verified live | 89 |
 | Government documents verified | 19 |
-| Login required (kept, not published) | 1 |
+| Login required (kept, not published) | 2 |
 | Page did not look like a job (no_job_signal) | 1 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 26 |
-| Could not be reached | 0 |
+| Dead link (HTTP 4xx/5xx) | 27 |
+| Could not be reached | 31 |
 
-## New this run (1)
+## New this run (10)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Senior Data Engineer | Miratech | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/senior-data-engineer-at-miratech-4503503576 |
+| Software Engineer, Fullstack | PayPal | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/software-engineer-fullstack-at-paypal-4503742451 |
+| Pytho Back-end Developer | Kavi India | Chennai | Software | yes | https://in.linkedin.com/jobs/view/pytho-back-end-developer-at-kavi-india-4495195672 |
+| .Net Senior Developer | NCR Voyix | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/net-senior-developer-at-ncr-voyix-4501957658 |
+| Python Backend Developer | Kavi India | Chennai | Software | yes | https://in.linkedin.com/jobs/view/python-backend-developer-at-kavi-india-4496696971 |
+| Sr. Software Engineer (Python) | BigThinkCode | Chennai | Software | yes | https://in.linkedin.com/jobs/view/sr-software-engineer-python-at-bigthinkcode-4339895870 |
+| Full Stack Developer-Angular | UST | Chennai | Software | yes | https://in.linkedin.com/jobs/view/full-stack-developer-angular-at-ust-4457234516 |
+| Software Development Engineer II, Amazon Now (Tez) | Amazon | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-development-engineer-ii-amazon-now-tez-at-amazon-4490760961 |
+| Jr. Programmer / Developer | Larsen & Toubro | Chennai | Software | no (http_429) | https://in.linkedin.com/jobs/view/jr-programmer-developer-at-larsen-toubro-4491147111 |
+| Software Engineer II .NET | NCR Voyix | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-engineer-ii-net-at-ncr-voyix-4484456540 |
+| Software Development Engineer, Alexa Connections | Amazon | Chennai | Software | yes | https://in.linkedin.com/jobs/view/software-development-engineer-alexa-connections-at-amazon-4485217407 |
 
-## Gone since last run (1)
+## Gone since last run (10)
 
-- Web Developer (Digitalfactoryindia)
+- Training Excellence Lead - Software Technologies (Ethunus)
+- Wordpress Developer (KRZ Technologies)
+- L1 – Junior Software Developer (Wonder Worth Solutions)
+- Medical Coding Jobs for Bioinfomatics and Biochemistry Graduates (Achievers Spot)
+- Product Engineer (Wonder Worth Solutions)
+- L1 – Junior Software Developer ( THE BUILDER ) (Wonder Worth Solutions)
+- THE BUILDER – Product Engineer (Wonder Worth Solutions)
+- Medical Coding Jobs for Biomedical Engineer and Biotechnology Engineer (Achievers Spot)
+- DevOps Engineer (BHS-Sonthofen GmbH)
+- Associate Data Engineer Position filled (Irastrive Technologies Private Limited)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 172 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 202 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
