@@ -1,12 +1,13 @@
 {
+  "_comment": "Verified HTTP-200 boards with real India tech matches (check with scripts/verify_ats_boards.py). Copy to ats_boards.json and set ATS_BOARDS_FILE=./ats_boards.json, or use a flat ATS_BOARDS env list; keep background auto-apply disabled until real profile/resume are installed.",
   "greenhouse": [
-    "databricks",
-    "anthropic"
+    {"slug": "databricks", "name": "Databricks"}
   ],
   "lever": [
-    "binance"
+    {"slug": "paytm", "name": "Paytm"},
+    {"slug": "cred", "name": "CRED"}
   ],
   "ashby": [
-    "linear"
+    {"slug": "sarvam", "name": "Sarvam AI"}
   ]
 }

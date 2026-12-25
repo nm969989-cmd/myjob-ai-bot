@@ -673,3 +673,45 @@ def test_manual_apply_endpoint_company_cap_skips_before_browser(dashboard, monke
                      headers={"X-Admin-Token": "offline-admin"})
     assert r2.get_json().get("status") == "success"
     assert len(started) == 1
+
+
+def test_ats_keyword_boundary_matching():
+    import ats_board_feed as af
+    kw = "engineer,developer,software,sde,swe,intern"
+    ex = "senior,staff,principal,lead,manager,director,head of,distinguished,vp,sr,iii,iv"
+    loc = "india,bengaluru,bangalore,chennai,hyderabad,pune,mumbai,remote"
+    assert af.matches_filters({"title": "Software Development Engineer 2", "location": "Bengaluru"}, kw, loc, ex)
+    assert af.matches_filters({"title": "SDE-1", "location": "India"}, kw, loc, ex)
+    assert af.matches_filters({"title": "Forward Deployed Engineer", "location": "Bangalore"}, kw, loc, ex)
+    assert not af.matches_filters({"title": "Internal Audit - Manager", "location": "Mumbai"}, kw, loc, ex)
+    assert not af.matches_filters({"title": "Security Engineer III - Infra", "location": "Hyderabad"}, kw, loc, ex)
+    assert not af.matches_filters({"title": "Senior Software Engineer", "location": "India"}, kw, loc, ex)
+
+
+def test_curated_ats_boards_example_loads_with_display_names(monkeypatch):
+    import ats_board_feed as af
+    example = Path(__file__).resolve().parent / "ats_boards.example.json"
+    monkeypatch.setenv("ATS_BOARDS", "")
+    monkeypatch.setenv("ATS_BOARDS_FILE", str(example))
+    boards = {f"{b['type']}:{b['slug']}": b["name"] for b in af.load_boards()}
+    assert boards["lever:paytm"] == "Paytm"
+    assert boards["ashby:sarvam"] == "Sarvam AI"
+    assert boards["greenhouse:databricks"] == "Databricks"
+    assert "_comment" not in str(boards)
+
+
+def test_verify_ats_boards_script_parses_and_reports_failures(monkeypatch, capsys):
+    import ats_board_feed as af
+    path = Path(__file__).resolve().parent / "scripts" / "verify_ats_boards.py"
+    spec = importlib.util.spec_from_file_location("verify_ats_boards", str(path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert len(mod.parse_boards_arg("greenhouse:databricks,lever:paytm")) == 2
+    with pytest.raises(ValueError):
+        mod.parse_boards_arg("bad-spec")
+    monkeypatch.setattr(sys, "argv", ["verify_ats_boards.py", "--boards", "greenhouse:dead"])
+    def _boom(*a, **kw):
+        raise RuntimeError("404 Not Found")
+    monkeypatch.setattr(af, "fetch_board", _boom)
+    assert mod.main() == 1
+    assert "FAIL" in capsys.readouterr().out

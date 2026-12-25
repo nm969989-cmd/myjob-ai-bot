@@ -48,8 +48,8 @@ import requests
 
 ATS_TYPES = ("greenhouse", "lever", "ashby")
 
-DEFAULT_KEYWORDS = "software engineer,developer,backend,frontend,full stack,fullstack,python,sde,swe,software engineer fresher,software developer"
-DEFAULT_EXCLUDE_KEYWORDS = "senior,staff,principal,lead,manager,director,head of,distinguished,vp,sr"
+DEFAULT_KEYWORDS = "engineer,developer,software,sde,swe,backend,frontend,full stack,fullstack,python,java,graduate,trainee,fresher,intern,technical staff"
+DEFAULT_EXCLUDE_KEYWORDS = "senior,staff,principal,lead,manager,director,head of,distinguished,vp,sr,iii,iv"
 DEFAULT_LOCATIONS = (
     "india,bengaluru,bangalore,chennai,hyderabad,pune,mumbai,gurgaon,gurugram,noida,delhi,remote"
 )
@@ -350,11 +350,13 @@ def matches_filters(
     title = (job.get("title") or "").lower()
     loc_text = f"{job.get('location', '')} {job.get('title', '')}".lower()
 
-    # Include keywords (title match — '*' matches everything)
+    # Include keywords (boundary-aware title match — '*' matches everything).
+    # Boundary matching prevents 'intern' from matching 'Internal Audit' while
+    # still allowing 'sde' to match 'SDE-1' / 'SDE I'.
     kw_raw = os.getenv("ATS_FEED_KEYWORDS", DEFAULT_KEYWORDS) if keywords is None else keywords
     if kw_raw and kw_raw.strip() not in ("*", "all"):
-        kws = [k.strip().lower() for k in kw_raw.split(",") if k.strip()]
-        if kws and not any(k in title for k in kws):
+        inc_re = _compile_kw_regex(kw_raw)
+        if inc_re and not inc_re.search(title):
             return False
 
     # Exclude seniority keywords (word-boundary match; '' disables)
