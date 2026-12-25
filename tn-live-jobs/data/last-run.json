@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-25T15:50:08.571Z",
-  "finished_at": "2026-12-25T15:53:18.335Z",
-  "duration_seconds": 72,
-  "validate_seconds": 118,
+  "started_at": "2026-12-25T16:02:39.398Z",
+  "finished_at": "2026-12-25T16:06:13.388Z",
+  "duration_seconds": 90,
+  "validate_seconds": 124,
   "trigger": "GitHub Actions (push)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 69,
-  "new_jobs": 19,
-  "removed_jobs": 19,
-  "login_required": 2,
+  "verified_jobs": 119,
+  "new_jobs": 31,
+  "removed_jobs": 31,
+  "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 69,
-    "loginRequired": 2,
-    "dead": 31,
-    "noSignal": 7,
+    "live": 119,
+    "loginRequired": 1,
+    "dead": 29,
+    "noSignal": 1,
     "redirected": 0,
     "documents": 19,
-    "unreachable": 41
+    "unreachable": 0
   },
   "source_status": [
     {
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "2 job(s) from 4 search request(s)"
+      "detail": "119 job(s) from 10 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -348,15 +348,15 @@
     "naukri": 170,
     "apna": 151,
     "indeed": 0,
-    "linkedin": 2
+    "linkedin": 119
   },
   "dead_domains": {
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "tnpsc.gov.in": "fetch failed for https://www.tnpsc.gov.in/English/Notification.aspx: fetch failed",
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 124
+  "dropped_records": 182
 }
