@@ -1,17 +1,17 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-25T12:29:23.186Z
-- **Finished:** 2026-12-25T12:32:17.533Z
-- **Duration:** 74 s
-- **Trigger:** GitHub Actions (schedule)
+- **Started:** 2026-12-25T15:50:08.571Z
+- **Finished:** 2026-12-25T15:53:18.335Z
+- **Duration:** 72 s
+- **Trigger:** GitHub Actions (push)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 83** (kept this run: 150, new: 20, gone since last run: 20)
+- **Live verified jobs: 69** (kept this run: 150, new: 19, gone since last run: 19)
 
 ## Results per source
 
 | Source | Tier | Status | Found | In this run | Note |
 | --- | --- | --- | --- | --- | --- |
-| astrazeneca.com | 1 | :white_check_mark: ok | 13 | 0 | 13 opening(s) in Tamil Nadu |
+| astrazeneca.com | 1 | :white_check_mark: ok | 6 | 7 | 13 opening(s) in Tamil Nadu |
 | Avery Dennison | 1 | :white_check_mark: ok | 0 | 5 | 5 opening(s) in Tamil Nadu |
 | chennai.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Chennai District portal |
 | Cognizant | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
@@ -45,10 +45,10 @@
 | vellore.nic.in | 1 | :white_check_mark: ok | 0 | 3 | 3 notice(s) on Vellore District portal |
 | Wipro | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
-| apna.co | 2 | :white_check_mark: ok | 73 | 36 | 151 job(s) from 9 category page(s) |
+| apna.co | 2 | :white_check_mark: ok | 68 | 42 | 151 job(s) from 9 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 0 | 20 | 41 job(s) from 6 search request(s) |
-| Naukri.com | 2 | :white_check_mark: ok | 47 | 36 | 170 job(s) from 5 search page(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 0 | 1 | 2 job(s) from 4 search request(s) |
+| Naukri.com | 2 | :white_check_mark: ok | 41 | 42 | 170 job(s) from 5 search page(s) |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
 
@@ -57,68 +57,66 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 83 |
+| :white_check_mark: Verified live | 69 |
 | Government documents verified | 19 |
-| Login required (kept, not published) | 1 |
-| Page did not look like a job (no_job_signal) | 1 |
+| Login required (kept, not published) | 2 |
+| Page did not look like a job (no_job_signal) | 7 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 30 |
-| Could not be reached | 35 |
+| Dead link (HTTP 4xx/5xx) | 31 |
+| Could not be reached | 41 |
 
-## New this run (20)
+## New this run (19)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Associate Manager - HR- Plant HR | Avery Dennison | Coimbatore | Other | yes | https://jobs.smartrecruiters.com/AveryDennison/744000162955019 |
-| Associate Manager - HR | Avery Dennison | Coimbatore | Other | yes | https://jobs.smartrecruiters.com/AveryDennison/744000161752669 |
-| Production Shift Supervisor(Female) | Avery Dennison | Coimbatore | Engineering & Manufacturing | yes | https://jobs.smartrecruiters.com/AveryDennison/744000155479329 |
-| Shift Supervisor(Female) | Avery Dennison | Coimbatore | Other | yes | https://jobs.smartrecruiters.com/AveryDennison/744000155236500 |
-| Software Developer | Rockpay Tech Solutions | Puducherry | Government | no (request_failed) | https://www.naukri.com/job-listings-software-developer-rockpay-tech-solutions-pvt-ltd-puducherry-1-to-4-years-120626502973 |
-| Android Developers | Beanotic Systems | Puducherry | Software | no (request_failed) | https://www.naukri.com/job-listings-android-developers-beanotic-systems-pondicherry-0-to-1-years-220118502628 |
-| Flutter Developer / Hybrid App Developer | Askan Technologies | Puducherry | Software | no (request_failed) | https://www.naukri.com/job-listings-flutter-developer-hybrid-app-developer-askan-technologies-puducherry-1-to-6-years-071024502958 |
-| Angular Developer | Askan Technologies | Puducherry | Software | no (request_failed) | https://www.naukri.com/job-listings-angular-developer-askan-technologies-puducherry-1-to-6-years-071024502954 |
-| Maintainance Engineer | Futurzz HR | Chennai | Other | no (http_481) | https://apna.co/job/chennai-region/maintainance-engineer-282208955 |
-| Telecaller | Property Bazzaar | Chennai | Sales & Marketing | no (http_481) | https://apna.co/job/chennai-region/telecaller-879761625 |
-| Accountant/ Accounts Executive | Corp Solutions | Chennai | Accounting & Finance | no (http_481) | https://apna.co/job/chennai-region/accountant-accounts-executive-525020648 |
-| Accountant | Perumal & Co | Chennai | Accounting & Finance | no (http_481) | https://apna.co/job/chennai-region/accountant-514256770 |
-| Vacancy for Lifescience and Paramedical Graduates | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/vacancy-for-lifescience-and-paramedical-graduates-at-achievers-spot-4487646344 |
-| PYP English Facilitator | Lady Andal School | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/pyp-english-facilitator-at-lady-andal-school-4488678658 |
-| PYP Music teacher | Lady Andal School | Tamil Nadu | Teaching | no (http_429) | https://in.linkedin.com/jobs/view/pyp-music-teacher-at-lady-andal-school-4494996594 |
-| English Teacher | SIR MUTHA SCHOOL | Tamil Nadu | Teaching | no (http_429) | https://in.linkedin.com/jobs/view/english-teacher-at-sir-mutha-school-4501897329 |
-| Medical Coding Jobs for Lifescience and Paramedical Graduat… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-lifescience-and-paramedical-graduates-at-achievers-spot-4484933007 |
-| Opening for Nutrition, Dietetics and Food Technology Grad | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/opening-for-nutrition-dietetics-and-food-technology-grad-at-achievers-spot-4504980460 |
-| Wanted Bioinfomatics and Biochemistry Graduates for Medical… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/wanted-bioinfomatics-and-biochemistry-graduates-for-medical-coding-jobs-at-achievers-spot-4481655685 |
-| Jobs for Bioinfomatics and Biochemistry Graduates For Medic… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/jobs-for-bioinfomatics-and-biochemistry-graduates-for-medical-coding-at-achievers-spot-4485131879 |
+| WordPress Developer & CMS Developer | Askan Technologies | Puducherry | Software | no (request_failed) | https://www.naukri.com/job-listings-wordpress-developer-cms-developer-askan-technologies-puducherry-1-to-6-years-071024502955 |
+| J2EE & JAVA developer | Askan Technologies | Puducherry | Software | no (request_failed) | https://www.naukri.com/job-listings-j2ee-java-developer-askan-technologies-puducherry-1-to-6-years-071024502957 |
+| Dot Net Developer | Binary2Quantum | Puducherry | Software | no (request_failed) | https://www.naukri.com/job-listings-dot-net-developer-binary2quantum-techbase-puducherry-3-to-4-years-090222500842 |
+| React Native Developer | Askan Technologies | Puducherry | Software | no (request_failed) | https://www.naukri.com/job-listings-react-native-developer-askan-technologies-puducherry-1-to-6-years-071024502956 |
+| PHP Developer | Binary2Quantum | Puducherry | Software | no (request_failed) | https://www.naukri.com/job-listings-php-developer-binary2quantum-techbase-puducherry-2-to-4-years-090222500843 |
+| MSSQL Database Administrator & Developer | Askan Technologies | Puducherry | Software | no (request_failed) | https://www.naukri.com/job-listings-mssql-database-administrator-developer-askan-technologies-puducherry-1-to-4-years-071024502960 |
+| Sr. Accountant | Oswal Minerals Limited | Tamil Nadu | Accounting & Finance | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/sr-accountant-24009523 |
+| Business Development & Lead Generation Executive | eOrbitor Technologies | Chennai | Sales & Marketing | no (http_481) | https://apna.co/job/chennai-region/business-development-lead-generation-executive-723098874 |
+| Account Executive (Accounting) | The Banyan Hr Consults Chennai | Chennai | Accounting & Finance | no (http_481) | https://apna.co/job/chennai-region/account-executive-accounting-242998705 |
+| Billing Specialist | Utham Jewellery | Chennai | Accounting & Finance | no (http_481) | https://apna.co/job/chennai-region/billing-specialist-238437154 |
+| Telecaller | Cars Finserv | Chennai | Sales & Marketing | no (http_481) | https://apna.co/job/chennai-region/telecaller-972491273 |
+| Financial Advisor | Axis Max Life Insurance Company Li… | Chennai | Other | no (http_481) | https://apna.co/job/chennai-region/financial-advisor-302586579 |
+| Associate Engineer - Lab Applications | AstraZeneca | Chennai | Other | no (http_429) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Associate-Engineer---Lab-Applications_R-266593-1 |
+| Associate Engineer - Veeva QDocs and QMS Specialist | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Associate-Engineer---Veeva-QDocs-and-QMS-Specialist_R-266588-1 |
+| Associate Engineer - IT SIPAT | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Associate-Engineer---IT-SIPAT_R-266783-1 |
+| Director, Hardware Asset Management | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/ETS---Change-Management---Infra-Lifecycle-Lead---Chennai---Guadalajara_R-264641-1 |
+| Senior Consultant - XR Unity Developer | AstraZeneca | Chennai | Software | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Senior-Consultant---XR-Unity-Developer_R-266374-1 |
+| Senior Director, Cell Therapy Self-Healing Vein-to-Vein Pro… | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Senior-Director--Cell-Therapy-Self-Healing-Vein-to-Vein-Program_R-266522 |
+| Associate Engineer - PAS X (Manufacturing Execution System) | AstraZeneca | Chennai | Engineering & Manufacturing | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Associate-Engineer---PAS-X--Manufacturing-Execution-System-_R-266365-1 |
 
-## Gone since last run (20)
+## Gone since last run (19)
 
-- (IND) Software Engineer III (Walmart Global Tech India)
-- Software Development Engineer II (Mydbops)
-- Software Engineer, Fullstack (PayPal)
-- Full Stack Developer-Angular (UST)
-- Software Engineer II .NET (NCR Voyix)
-- Software Development Engineer II, Amazon Now (Tez) (Amazon)
-- Software Development Engineer, Alexa Connections (Amazon)
-- Content Capture Automation Junior Analyst (CUBE)
-- Jr. Programmer / Developer (Larsen & Toubro)
-- Pytho Back-end Developer (Kavi India)
-- Senior Amazon Connect Developer (Python and Bedrock) (Miratech)
-- Senior Genesys Routing Developer with Amazon Connect (Miratech)
-- Python Backend Developer (Kavi India)
-- Web Developer (Digitalfactoryindia)
-- WEB WORDPRESS ( JUNIOR FULLTIME) (HyperZ Digital)
-- WEB WORDPRESS (INTERN – FULLTIME) (HyperZ Digital)
-- Integrations Engineer (DrDoctor)
-- Salesforce Developer (SuccessMetrics Corp)
-- Senior Salesforce Developer (SuccessMetrics Corp)
-- Sr. Software Engineer (Python) (BigThinkCode)
+- Opening for Nutrition, Dietetics and Food Technology Grad (Achievers Spot)
+- Training Excellence Lead - Software Technologies (Ethunus)
+- Wordpress Developer (KRZ Technologies)
+- Medical Coding Jobs for Bioinfomatics and Biochemistry Graduates (Achievers Spot)
+- Product Engineer (Wonder Worth Solutions)
+- L1 – Junior Software Developer (Wonder Worth Solutions)
+- PYP English Facilitator (Lady Andal School)
+- Vacancy for Lifescience and Paramedical Graduates (Achievers Spot)
+- L1 – Junior Software Developer ( THE BUILDER ) (Wonder Worth Solutions)
+- THE BUILDER – Product Engineer (Wonder Worth Solutions)
+- Opening for Lifescience and Paramedical Graduates (Achievers Spot)
+- Jobs for Bioinfomatics and Biochemistry Graduates For Medical Coding (Achievers Spot)
+- Medical Coding Jobs for Biomedical Engineer and Biotechnology Engineer (Achievers Spot)
+- DevOps Engineer (BHS-Sonthofen GmbH)
+- Medical Coding Jobs for Lifescience and Paramedical Graduates (Achievers Spot)
+- Wanted Bioinfomatics and Biochemistry Graduates for Medical Coding Jo… (Achievers Spot)
+- Associate Data Engineer Position filled (Irastrive Technologies Private Limited)
+- English Teacher (SIR MUTHA SCHOOL)
+- PYP Music teacher (Lady Andal School)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 142 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 124 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
