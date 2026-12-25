@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-25T04:02:43.267Z",
-  "finished_at": "2026-12-25T04:06:09.388Z",
-  "duration_seconds": 81,
-  "validate_seconds": 125,
+  "started_at": "2026-12-25T04:12:19.272Z",
+  "finished_at": "2026-12-25T04:15:10.856Z",
+  "duration_seconds": 68,
+  "validate_seconds": 103,
   "trigger": "GitHub Actions (push)",
   "keywords": [
     "software developer",
@@ -59,15 +59,15 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 102,
-  "new_jobs": 30,
-  "removed_jobs": 30,
+  "verified_jobs": 119,
+  "new_jobs": 36,
+  "removed_jobs": 36,
   "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 102,
+    "live": 119,
     "loginRequired": 1,
-    "dead": 46,
+    "dead": 29,
     "noSignal": 1,
     "redirected": 0,
     "documents": 19,
@@ -183,8 +183,8 @@
       "id": "kyndryl.com",
       "label": "kyndryl.com",
       "tier": 1,
-      "status": "unreachable",
-      "detail": "HTTP 429 for https://kyndryl.wd5.myworkdayjobs.com/wday/cxs/kyndryl/KyndrylProfessionalCareers/jobs"
+      "status": "no_listings",
+      "detail": "0 opening(s) in Tamil Nadu"
     },
     {
       "id": "madurai.nic.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "169 job(s) from 12 search request(s)"
+      "detail": "38 job(s) from 5 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -345,10 +345,10 @@
     "govt-tn": 19,
     "company-careers": 3,
     "tech-ats": 36,
-    "naukri": 0,
+    "naukri": 88,
     "apna": 151,
     "indeed": 0,
-    "linkedin": 169
+    "linkedin": 38
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 98
+  "dropped_records": 81
 }
