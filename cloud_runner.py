@@ -93,6 +93,25 @@ step_errors = []  # Tracks silent failures so the status report can never hide a
 stage_times = {}  # Per-stage duration breakdown for the status report
 stage_notes = []  # Non-fatal operational notes (budget skips, partial runs)
 
+
+def _send_status_summary(bot_obj, chat_id_value, status_msg):
+    """Send the cycle summary with Markdown, falling back to plain text on 400 parse errors.
+
+    Scraped/dynamic strings occasionally defeat lightweight escaping; a rejected
+    summary format must never fail an otherwise healthy cloud run. If delivery
+    itself fails (network, bot blocked, bad token), the exception propagates so
+    run_cloud still reports a real Status delivery failure.
+    """
+    try:
+        return bot_obj.send_message(
+            chat_id_value, status_msg, parse_mode="Markdown", disable_web_page_preview=True
+        )
+    except Exception as first_err:
+        print(f"[StatusSummary] Markdown delivery failed ({first_err}); retrying as plain text.")
+        return bot_obj.send_message(
+            chat_id_value, status_msg, parse_mode=None, disable_web_page_preview=True
+        )
+
 def run_cloud():
     global radar_jobs_count, radar_alerts_sent, tn_alerts_sent
     global channels_scanned, channel_jobs_found, channel_attempts
@@ -313,8 +332,8 @@ def run_cloud():
         else:
             health_line = "🟢 *Engine Health: All stages OK*\n"
         if stage_notes:
-            health_line += "📝 " + " | ".join(stage_notes) + "\n"
-        breakdown = " • ".join(f"{k} {v}s" for k, v in stage_times.items())
+            health_line += "📝 " + escape_md(" | ".join(stage_notes)) + "\n"
+        breakdown = " • ".join(f"{escape_md(k)} {v}s" for k, v in stage_times.items())
         duration_line = f"⏱️ Duration: *{total_elapsed}s*"
         if breakdown:
             duration_line += f" (_{breakdown}_)"
@@ -336,7 +355,7 @@ def run_cloud():
             f"🟢 _Search & Direct Link Extraction Mode Active_"
         )
         if bot and chat_id:
-            bot.send_message(chat_id, status_msg, parse_mode="Markdown", disable_web_page_preview=True)
+            _send_status_summary(bot, chat_id, status_msg)
             print("✅ Status summary sent to Telegram.")
     except Exception as e:
         step_errors.append(f"Status delivery: {e}")

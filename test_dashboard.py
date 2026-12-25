@@ -163,7 +163,6 @@ def test_update_profile_allows_empty_and_persists_atomically(dashboard, tmp_path
 
 
 def test_regenerate_resume_uses_sys_executable(dashboard):
-    import subprocess as sp
     module, client = dashboard
     auth = {'X-Admin-Token': 'offline-admin'}
     with patch('subprocess.run') as run_mock:
@@ -485,3 +484,24 @@ def test_firestore_rules_enforce_whitelist_and_url_scheme():
     assert "data.apply_url.matches('^https?://" in rules
     assert "allow delete: if false" in rules
     assert "match /{document=**}" in rules and "allow read, write: if false" in rules
+
+
+def test_cloud_summary_markdown_fallback_keeps_delivery_contract(monkeypatch):
+    from unittest.mock import Mock
+    import cloud_runner as cr
+    bot = Mock()
+    def flaky(cid, text, parse_mode=None, **kw):
+        if parse_mode == 'Markdown':
+            raise RuntimeError("Bad Request: can't parse entities")
+        return True
+    bot.send_message.side_effect = flaky
+    cr._send_status_summary(bot, 'c1', 'msg')
+    assert bot.send_message.call_count == 2
+    # When all deliveries fail (e.g. network/bad token), error still propagates
+    bot2 = Mock()
+    bot2.send_message.side_effect = RuntimeError('network down')
+    try:
+        cr._send_status_summary(bot2, 'c1', 'msg')
+        assert False, 'expected exception'
+    except RuntimeError as e:
+        assert 'network down' in str(e)

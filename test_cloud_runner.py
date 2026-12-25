@@ -67,3 +67,33 @@ def test_followup_note_prevents_repeat_delivery(runner):
     assert runner.run_cloud() == 0
     # Only the final status is sent, not a second follow-up reminder.
     runner.bot.send_message.assert_called_once()
+
+
+def test_markdown_parse_rejection_falls_back_to_plain_text(runner):
+    def side_effect(chat_id, text, parse_mode=None, **kw):
+        if parse_mode == 'Markdown':
+            raise RuntimeError("Bad Request: can't parse entities")
+        return {'ok': True}
+    runner.bot.send_message.side_effect = side_effect
+    runner.stage_times.update({'priority_city_search': 45, 'channels': 12})
+    runner.stage_notes.append('Channel @jobopenings_india unavailable')
+    assert runner.run_cloud() == 0
+    assert runner.step_errors == []
+    modes = [c.kwargs.get('parse_mode') for c in runner.bot.send_message.call_args_list]
+    assert modes[-2:] == ['Markdown', None]
+
+
+def test_status_message_escapes_dynamic_markdown_fields(runner):
+    from job_radar import escape_md
+    runner.stage_times.update({'priority_city_search': 45})
+    runner.stage_notes.append('note_with_underscores')
+    captured = {}
+    def cap(cid, text, parse_mode=None, **kw):
+        captured['text'] = text
+        captured['parse_mode'] = parse_mode
+    runner.bot.send_message.side_effect = cap
+    assert runner.run_cloud() == 0
+    # All stage-note underscores escaped/removed, no bare underscores in breakdown keys
+    assert 'note_with_underscores' not in captured['text']
+    assert 'priority_city_search' not in captured['text']
+    assert escape_md('priority_city_search') == 'priority city search'
