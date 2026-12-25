@@ -63,6 +63,11 @@ SpeechRecognition>=3.10.0
 # browser_use_applier.py handles the missing import and reports it clearly.
 # To use the AI applier, install it in a separate environment:
 #     python -m venv .venv-applier
-#     .venv-applier/bin/pip install browser-use python-dotenv
+#     .venv-applier/bin/pip install 'browser-use==0.9.7' pydantic-settings python-dotenv
 #     .venv-applier/bin/python browser_use_applier.py <url> --dry-run
+# Pin <1.0: browser-use 1.0 removed browser_use.llm.google.ChatGoogle,
+# browser_use.browser.session.BrowserSession, Agent(use_vision=..., ...) and
+# ChatGoogle(temperature=...) used by browser_use_applier.py.
+# main.py detects .venv-applier automatically (or APPLIER_PYTHON) and calls it
+# via a subprocess bridge, draining submission receipts back into log_job().
 # Do not install requirements.txt in the applier environment (it includes JobSpy).

@@ -215,6 +215,34 @@ def test_subprocess_bridge_runs_applier_and_logs_once(tmp_path, monkeypatch):
     assert len(logged) == 1, "submission must be logged exactly once (no double count)"
 
 
+def test_apply_async_does_not_false_positive_on_failed_agent(tmp_path, monkeypatch):
+    import asyncio
+    import browser_use_applier as bu
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(bu, "BROWSER_USE_AVAILABLE", True)
+
+    class _FakeHistory:
+        def is_done(self): return True
+        def final_result(self): return None
+
+    class _FakeAgent:
+        def __init__(self, **kwargs): pass
+        async def run(self, **kwargs): return _FakeHistory()
+
+    monkeypatch.setattr(bu, "ChatGoogle", lambda **kw: object(), raising=False)
+    monkeypatch.setattr(bu, "Agent", _FakeAgent, raising=False)
+    (tmp_path / "profile.json").write_text(json.dumps(
+        {"full_name": "Test Person", "email": "t@example.com", "phone": "+91 9000000000"}))
+    recorded = []
+    applier = bu.BrowserUseJobApplier(dry_run=False)
+    applier.gemini_key = "dummy"
+    monkeypatch.setattr(applier, "_record_applied_job", lambda *a: recorded.append(a))
+    res = asyncio.run(applier.apply_async("https://example.com/j/1", "Dev", "Acme"))
+    assert res["status"] == "incomplete"
+    assert res["submitted"] is False
+    assert recorded == []
+
+
 def test_ai_retry_honors_global_approval_gate(tmp_path, monkeypatch):
     import main
     import browser_use_applier as bu

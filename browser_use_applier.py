@@ -53,7 +53,7 @@ BROWSER_USE_INSTALL_HINT = (
     "not in requirements.txt.\n"
     "To enable it, use a separate environment:\n"
     "    python -m venv .venv-applier\n"
-    "    .venv-applier/bin/pip install browser-use python-dotenv\n"
+    "    .venv-applier/bin/pip install 'browser-use==0.9.7' pydantic-settings python-dotenv\n"
     "then run:  .venv-applier/bin/python browser_use_applier.py <url> --dry-run"
 )
 
@@ -263,17 +263,23 @@ Instructions for the Application:
             history = await agent.run(max_steps=18)
             duration = int(time.time() - start_time)
 
-            is_done = history.is_done() if hasattr(history, "is_done") else True
-            final_result = history.final_result() if hasattr(history, "final_result") else "Application process concluded."
+            is_done = bool(history.is_done()) if hasattr(history, "is_done") else False
+            final_result = history.final_result() if hasattr(history, "final_result") else ""
+            result_text = str(final_result).strip() if final_result is not None else ""
+            # browser-use can mark history "done" after repeated API/auth failures
+            # with zero steps and no final result — never treat that as a submission.
+            agent_failed = (step_counter[0] == 0 or not result_text or
+                            "api key not valid" in result_text.lower())
+            confirmed = is_done and not agent_failed and not self.dry_run
 
             # A dry run never submitted anything, so it must not be recorded as applied
             # or the dedup list would suppress the real attempt later.
             if self.dry_run:
                 return {
-                    "status": "dry_run",
+                    "status": "error" if agent_failed else "dry_run",
                     "dry_run": True,
                     "submitted": False,
-                    "message": str(final_result),
+                    "message": result_text or "AI agent stopped before filling the form (check GEMINI_API_KEY)",
                     "duration_seconds": duration,
                     "steps_taken": step_counter[0],
                     "job_url": job_url,
@@ -283,15 +289,15 @@ Instructions for the Application:
                 }
 
             # Only record when the agent actually confirmed task completion.
-            # "incomplete" (is_done=False) must never be treated as a submission.
-            if is_done:
+            # "incomplete" (is_done=False) or a failed run must never be logged Applied.
+            if confirmed:
                 self._record_applied_job(job_url, job_title or "Software Developer", company or "Company", "Auto-Applied via Browser-Use AI Agent")
 
             return {
-                "status": "success" if is_done else "incomplete",
+                "status": "success" if confirmed else "incomplete",
                 "dry_run": False,
-                "submitted": bool(is_done),
-                "message": str(final_result),
+                "submitted": bool(confirmed),
+                "message": result_text or "AI agent did not confirm submission",
                 "duration_seconds": duration,
                 "steps_taken": step_counter[0],
                 "job_url": job_url,
