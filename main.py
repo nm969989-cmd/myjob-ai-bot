@@ -441,6 +441,7 @@ playwright_active = False
 import threading
 import queue
 file_lock = threading.Lock()
+_APPLY_LOCK = threading.Lock()
 application_queue = queue.Queue()
 
 def auto_bug_fixer(error: Exception, context: str = ""):
@@ -615,11 +616,25 @@ def ats_board_feed_loop():
         time.sleep(sleep_secs)
 
 
-threading.Thread(target=application_worker, daemon=True).start()
-if retry_fallback.env_flag("RETRY_WORKER_AUTOSTART", True):
-    threading.Thread(target=retry_worker_loop, daemon=True).start()
-if retry_fallback.env_flag("ATS_FEED_AUTOSTART", True):
-    threading.Thread(target=ats_board_feed_loop, daemon=True).start()
+_BG_WORKERS_STARTED = False
+
+
+def _start_background_workers():
+    """Start queue/retry/feeder worker threads AFTER all apply functions are defined.
+
+    Starting these at line ~620 raced module import on slow cold boots: the retry
+    worker woke after 45s and evaluated ``run_playwright_apply`` (defined at ~2143)
+    before the module finished importing, raising NameError.
+    """
+    global _BG_WORKERS_STARTED
+    if _BG_WORKERS_STARTED:
+        return
+    _BG_WORKERS_STARTED = True
+    threading.Thread(target=application_worker, daemon=True, name="Application Worker").start()
+    if retry_fallback.env_flag("RETRY_WORKER_AUTOSTART", True):
+        threading.Thread(target=retry_worker_loop, daemon=True, name="Retry Worker").start()
+    if retry_fallback.env_flag("ATS_FEED_AUTOSTART", True):
+        threading.Thread(target=ats_board_feed_loop, daemon=True, name="ATS Feed Worker").start()
 
 def safe_load_json(filepath, default_val=None):
     if default_val is None:
@@ -1028,6 +1043,10 @@ def verify_page_with_ai(page, screenshot_bytes, context_msg=""):
     Returns: 'success', 'error', 'form', 'captcha', or 'unknown'
     """
     if not gemini_client:
+        if captcha_solver.page_says_success(page):
+            return 'success'
+        if captcha_solver.page_says_blocked(page):
+            return 'captcha'
         return 'unknown'
     try:
         from google.genai import types as gtypes
@@ -1052,10 +1071,21 @@ def verify_page_with_ai(page, screenshot_bytes, context_msg=""):
         result = response.text.strip().lower()
         for state in ['success', 'error', 'form', 'captcha', 'login', 'unknown']:
             if state in result:
+                if state == 'unknown':
+                    if captcha_solver.page_says_success(page):
+                        return 'success'
+                    if captcha_solver.page_says_blocked(page):
+                        return 'captcha'
                 return state
+        if captcha_solver.page_says_success(page):
+            return 'success'
         return 'unknown'
     except Exception as e:
         print(f"[AI Verify] Failed: {e}")
+        if captcha_solver.page_says_success(page):
+            return 'success'
+        if captcha_solver.page_says_blocked(page):
+            return 'captcha'
         return 'unknown'
 
 def ai_fix_selector(page, failed_selector, expected_value, screenshot_bytes, gemini_client, groq_client):
@@ -1822,7 +1852,25 @@ _TYPO_NEIGHBORS = {
 }
 
 def human_type(locator, text):
-    """Types text with human realism: burst speed, micro-pauses, occasional typo+backspace."""
+    """Types text with human realism: burst speed, micro-pauses, occasional typo+backspace.
+
+    Always clears any existing content first. Fields are often filled twice
+    (regex pre-fill then AI mapping) and ATS forms pre-populate values from
+    resume parsing; typing without clearing appends to the old value (e.g.
+    "AshaAsha" or an invalid email) which silently blocks HTML5 form submit.
+    """
+    try:
+        locator.click()
+    except Exception:
+        pass
+    try:
+        locator.fill("")
+    except Exception:
+        try:
+            locator.press("Control+A")
+            locator.press("Backspace")
+        except Exception:
+            pass
     locator.focus()
     time.sleep(random.uniform(0.15, 0.4))  # Small focus delay before starting
 
@@ -1992,6 +2040,120 @@ def _pw_page_blocked_state(page):
     return (bool(akamai or neterr or cf), bool(akamai), bool(neterr), text, title)
 
 
+def _candidate_scopes(page):
+    out = [page]
+    main_frame = getattr(page, "main_frame", None)
+    try:
+        for fr in (list(getattr(page, "frames", None) or [])):
+            try:
+                if main_frame is not None and fr is main_frame:
+                    continue
+                out.append(fr)
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return out
+
+
+def _resolve_scope_locator(page, selector):
+    """Return ``(scope, locator)`` for ``selector`` on main page or a child frame.
+
+    Prefers visible matches inside a ``<form>`` so outer-page footer widgets (like
+    a newsletter ``#email``) do not beat the real embedded application form.
+    """
+    visible_fallback = None
+    for require_form in (True, False):
+        for scope in _candidate_scopes(page):
+            try:
+                loc = scope.locator(selector).first
+                if loc.count() == 0 or not loc.is_visible():
+                    continue
+                in_form = True
+                try:
+                    in_form = bool(loc.evaluate("el => !!el.closest('form')"))
+                except Exception:
+                    pass
+                if require_form and not in_form:
+                    if visible_fallback is None:
+                        visible_fallback = (scope, loc)
+                    continue
+                return scope, loc
+            except Exception:
+                continue
+    if visible_fallback is not None:
+        return visible_fallback
+    return page, page.locator(selector).first
+
+
+# Clone-only hidden-field filter: NEVER mutates the live DOM, so CSRF tokens,
+# g-recaptcha-response textareas and framework state stay intact for submission.
+_CLONE_FORMS_JS = """
+() => {
+    function getShadowForms(root) {
+        let forms = [];
+        if (root.querySelectorAll) {
+            forms.push(...Array.from(root.querySelectorAll('form')));
+        }
+        const elements = root.querySelectorAll ? root.querySelectorAll('*') : [];
+        for (let el of elements) {
+            if (el.shadowRoot) {
+                forms.push(...getShadowForms(el.shadowRoot));
+            }
+        }
+        return forms;
+    }
+    return getShadowForms(document).map(f => {
+        const liveInputs = Array.from(f.querySelectorAll('input, textarea, select'));
+        const clone = f.cloneNode(true);
+        const cloneInputs = Array.from(clone.querySelectorAll('input, textarea, select'));
+        liveInputs.forEach((el, i) => {
+            const st = window.getComputedStyle(el);
+            const r = el.getBoundingClientRect();
+            const hidden = (el.type === 'hidden' || st.display === 'none' ||
+                            st.visibility === 'hidden' || st.opacity === '0' ||
+                            r.width === 0 || r.height === 0);
+            if (hidden && el.type !== 'file' && cloneInputs[i]) cloneInputs[i].remove();
+        });
+        return clone.outerHTML;
+    }).join('\\n');
+}
+"""
+
+
+def extract_sanitized_form_html(page):
+    """Extract form HTML from main page and child frames without mutating live DOM."""
+    parts = []
+    for scope in _candidate_scopes(page):
+        try:
+            html_txt = scope.evaluate(_CLONE_FORMS_JS) or ""
+            if html_txt:
+                label = "MAIN" if scope is page else "IFRAME"
+                parts.append(f"\n<!-- {label} FORMS -->\n" + html_txt)
+        except Exception:
+            continue
+    return "\n".join(parts)
+
+
+def _default_submit_selector(page):
+    """Deterministic submit selector when LLM mapping is unavailable."""
+    candidates = [
+        "#submit_btn",
+        "button[type='submit']",
+        "input[type='submit']",
+        "button:has-text('Submit application')",
+        "button:has-text('Submit')",
+    ]
+    for sel in candidates:
+        try:
+            _sc, loc = _resolve_scope_locator(page, sel)
+            if loc.count() > 0:
+                return sel
+        except Exception:
+            continue
+    return "button[type='submit'], input[type='submit']"
+
+
 def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False):
     """
     Public wrapper that guarantees `playwright_active` resets and that EVERY
@@ -2017,6 +2179,17 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False)
                 apply_url = _resolved
         except Exception as _ats_err:
             print(f"[ATS Resolver] Resolution skipped ({str(_ats_err)[:100]}); using original URL.")
+    if not _APPLY_LOCK.acquire(blocking=False):
+        print(f"[Browser] Another application run is already active; deferring {job_url[:80]} to retry queue.")
+        try:
+            retry_fallback.enqueue_retry(
+                job_url,
+                reason="apply_busy_other_run_in_progress",
+                job_description=job_description if job_description and len(str(job_description)) > 80 else "",
+            )
+        except Exception:
+            pass
+        return False
     try:
         ok = bool(_run_playwright_apply_impl(
             apply_url, job_description, prefer_paid_captcha=prefer_paid_captcha
@@ -2034,8 +2207,11 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False)
             )
         return ok
     finally:
-        retry_fallback.clear_checkpoint(job_url)
-        playwright_active = False
+        try:
+            retry_fallback.clear_checkpoint(job_url)
+        finally:
+            playwright_active = False
+            _APPLY_LOCK.release()
 
 
 def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=False):
@@ -2045,6 +2221,9 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
     """
     global playwright_active
     playwright_active = True
+    import tempfile as _tempfile
+    import shutil as _shutil_run
+    _shot_dir = _tempfile.mkdtemp(prefix="pw_apply_shots_")
     profile = load_profile()
     active_chat_id = load_chat_id()
     
@@ -2076,7 +2255,14 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
         if use_persistent:
             print("[Browser] Launching persistent local Chrome profile...")
             # Load user profile path
-            user_data_dir = os.path.expandvars(os.getenv("CHROME_PROFILE_PATH", r"%LOCALAPPDATA%\Google\Chrome\User Data"))
+            if os.getenv("CHROME_PROFILE_PATH"):
+                user_data_dir = os.path.expandvars(os.environ["CHROME_PROFILE_PATH"])
+            elif sys.platform.startswith("win"):
+                user_data_dir = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Google", "Chrome", "User Data")
+            elif sys.platform == "darwin":
+                user_data_dir = os.path.expanduser("~/Library/Application Support/Google/Chrome")
+            else:
+                user_data_dir = os.path.abspath("chrome_profile_manual")
             launch_kwargs = dict(
                 channel="chrome",
                 headless=headless_mode,
@@ -2087,7 +2273,12 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                 ],
                 viewport={"width": 1280, "height": 800}
             )
-            context = p.chromium.launch_persistent_context(user_data_dir=user_data_dir, **launch_kwargs)
+            try:
+                context = p.chromium.launch_persistent_context(user_data_dir=user_data_dir, **launch_kwargs)
+            except Exception as _ch_err:
+                print(f"[Browser] channel='chrome' unavailable ({str(_ch_err)[:80]}); falling back to bundled Chromium.")
+                launch_kwargs.pop("channel", None)
+                context = p.chromium.launch_persistent_context(user_data_dir=user_data_dir, **launch_kwargs)
             try:
                 from turnstile_patch import load_for_playwright_context
                 load_for_playwright_context(context)
@@ -2168,6 +2359,15 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                 if _chrome_bin:
                     launch_kwargs["executable_path"] = _chrome_bin
 
+            # Optional operator/debug Chrome flags (space-separated), e.g.
+            # PLAYWRIGHT_EXTRA_ARGS="--disable-features=LocalNetworkAccessChecks"
+            # is required to load local/private-network iframes in tests because
+            # Chrome's Local Network Access checks block them once init scripts
+            # are injected. Default empty — no effect on production runs.
+            _extra_pw_args = os.getenv("PLAYWRIGHT_EXTRA_ARGS", "").strip()
+            if _extra_pw_args:
+                launch_kwargs["args"] = list(launch_kwargs.get("args") or []) + _extra_pw_args.split()
+
             # --- Coherent browser fingerprint per session (browserforge) ---
             # Generates one consistent profile (User-Agent pinned to the installed
             # Chrome build, matching screen/viewport/locale/hardware) instead of
@@ -2218,7 +2418,10 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
             req = route.request
             r_type = req.resource_type
             r_url = req.url.lower()
-            if r_type in ["image", "media", "font"] or any(td in r_url for td in TRACKER_DOMAINS):
+            # Never block images: reCAPTCHA / hCaptcha image-challenge tiles and
+            # visual confirmation must load for auto-grid and human HITL solving.
+            # Only block media, fonts, and known analytics/tracker hosts.
+            if r_type in ["media", "font"] or any(td in r_url for td in TRACKER_DOMAINS):
                 route.abort()
             else:
                 route.continue_()
@@ -2695,13 +2898,26 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
             _norm_adapter = normalize_adapter_result
 
             adapter_jobs = []
-            if "myworkdayjobs.com" in job_url or "workday.com" in job_url:
+            _job_url_l = (job_url or "").lower()
+
+            def _page_has_frame_containing(substr):
+                try:
+                    for _fr in (list(getattr(page, "frames", None) or [])):
+                        if substr in (getattr(_fr, "url", "") or "").lower():
+                            return True
+                except Exception:
+                    pass
+                return False
+
+            if "myworkdayjobs.com" in _job_url_l or "workday.com" in _job_url_l:
                 bot_email = os.getenv("BOT_EMAIL")
                 bot_pass = os.getenv("BOT_EMAIL_PASSWORD")
                 adapter_jobs.append(("Workday", lambda: execute_workday_adapter(page, profile, bot_email, bot_pass)))
-            if "jobs.lever.co" in job_url:
+            if "jobs.lever.co" in _job_url_l or _page_has_frame_containing("jobs.lever.co"):
                 adapter_jobs.append(("Lever", lambda: execute_lever_adapter(page, profile)))
-            if any(x in job_url for x in ["greenhouse.io", "grnh.se", "boards.greenhouse"]):
+            if (any(x in _job_url_l for x in ["greenhouse.io", "grnh.se", "boards.greenhouse", "gh_jid="])
+                    or _page_has_frame_containing("greenhouse.io")
+                    or _page_has_frame_containing("grnh.se")):
                 bot_email = os.getenv("BOT_EMAIL")
                 bot_pass = os.getenv("BOT_EMAIL_PASSWORD")
                 adapter_jobs.append(("Greenhouse", lambda: execute_greenhouse_adapter(page, profile, bot_email, bot_pass)))
@@ -2732,7 +2948,18 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
             last_form_signature = None  # Loop prevention
             
             # Generate dynamic resume for this job
-            full_jd = page.evaluate("document.body.innerText")
+            try:
+                full_jd = page.evaluate("() => document.body ? document.body.innerText : ''") or ""
+            except Exception:
+                full_jd = ""
+            if len(full_jd.strip()) < 100:
+                try:
+                    for _fr in _candidate_scopes(page)[1:]:
+                        _t = _fr.evaluate("() => document.body ? document.body.innerText : ''") or ""
+                        if _t.strip():
+                            full_jd += "\n" + _t
+                except Exception:
+                    pass
             print("[Browser] Generating Dynamic Resume and Cover Letter...")
             dynamic_resume = generate_dynamic_resume(job_url, full_jd, profile)
             dynamic_cover_letter = generate_dynamic_cover_letter(job_url, full_jd, profile, gemini_client, groq_client=groq_client)
@@ -2773,7 +3000,7 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                 # ----------------------------------
                 
                 # Take screenshot BEFORE filling (for Gemini to solve captchas/understand form)
-                screenshot_path = f"step_{step}.png"
+                screenshot_path = os.path.join(_shot_dir, f"step_{step}.png")
                 page.screenshot(path=screenshot_path)
                 
                 # Live Ghost Mode Streaming
@@ -2787,33 +3014,11 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                 with open(screenshot_path, "rb") as f:
                     screenshot_bytes = f.read()
                 
-                # FEATURE 3: HONEYPOT TRAP EVADER (DOM Purifier)
-                # Removes hidden fields (opacity: 0, display: none, off-screen) so AI doesn't fall for bot traps
-                try:
-                    page.evaluate("""
-                        () => {
-                            const inputs = document.querySelectorAll('input, textarea, select');
-                            inputs.forEach(el => {
-                                const style = window.getComputedStyle(el);
-                                const rect = el.getBoundingClientRect();
-                                const isHidden = (
-                                    style.display === 'none' || 
-                                    style.visibility === 'hidden' || 
-                                    style.opacity === '0' ||
-                                    rect.left < -900 ||
-                                    rect.width === 0 ||
-                                    rect.height === 0 ||
-                                    el.type === 'hidden'
-                                );
-                                if (isHidden && el.type !== 'file') {
-                                    el.remove(); // Destroy the honeypot
-                                }
-                            });
-                        }
-                    """)
-                    print("[Honeypot Evader] 🪤 Scanned and purged hidden bot traps from DOM.")
-                except Exception as e:
-                    print(f"[Honeypot Evader] Error purging DOM: {e}")
+                # FEATURE 3: HONEYPOT TRAP EVADER (non-destructive)
+                # Never remove nodes from the live DOM: hidden CSRF tokens and CAPTCHA
+                # response fields are required for real form submission and token injection.
+                # Hidden traps are filtered only on a detached clone sent to Gemini below.
+                print("[Honeypot Evader] 🪤 Filtering hidden traps from AI HTML clone (live DOM preserved).")
 
                 # 🕳️ Shadow DOM & Deep iFrame Piercing
                 form_elements = ""
@@ -2838,18 +3043,11 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                     return allForms.map(f => f.outerHTML).join('\\n');
                 }"""
                 try:
-                    form_elements += page.evaluate(shadow_piercing_js)
+                    form_elements += extract_sanitized_form_html(page)
                 except:
                     pass
 
-                # 2. Extract from all Cross-Origin iFrames
-                for frame in page.frames:
-                    try:
-                        frame_forms = frame.evaluate("() => Array.from(document.querySelectorAll('form')).map(f => f.outerHTML).join('\\n')")
-                        if frame_forms:
-                            form_elements += f"\\n<!-- IFRAME FORMS -->\\n{frame_forms}"
-                    except:
-                        pass
+                # 2. Child-frame forms are already extracted by extract_sanitized_form_html above.
                 
                 # 3. Fallback if still empty
                 if not form_elements.strip():
@@ -2877,7 +3075,7 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                 # FEATURE 3: MD5 FORM HASHING CACHE (O(1) Instant Solving) 🧮
                 # If we've seen this exact form structure before, don't waste Gemini tokens
                 import hashlib
-                form_hash = hashlib.md5(form_elements.encode('utf-8')).hexdigest()
+                form_hash = hashlib.md5(f"{job_url}\n{form_elements}".encode('utf-8')).hexdigest()
                 hash_cache_file = "form_hash_cache.json"
                 hash_cache = safe_load_json(hash_cache_file, {})
                 
@@ -2890,8 +3088,11 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                     print("[Browser] Analyzing remaining fields with Gemini Vision...")
                     mapping = analyze_form_with_gemini(form_elements, profile, screenshot_bytes, job_url, job_description)
                     if mapping:
-                        # Save successful mapping to MD5 cache
+                        # Save successful mapping to MD5 cache (bounded to 200 newest entries)
                         hash_cache[form_hash] = mapping
+                        if len(hash_cache) > 200:
+                            for _old_k in list(hash_cache.keys())[:-200]:
+                                hash_cache.pop(_old_k, None)
                         safe_save_json(hash_cache_file, hash_cache)
                         print(f"[MD5 Cache] 💾 Saved new form structure ({form_hash}) to memory.")
                         
@@ -2911,23 +3112,40 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                             print(f"[Auto-Save] Cover letter save failed: {cl_e}")
 
 
-                if not mapping:
-                    err_msg = "[Browser] Failed to map form fields with Gemini AI. Gemini returned None."
-                    print(err_msg)
+                _prefill_done = bool(prefilled or rag_filled)
+                _fallback_sel = _default_submit_selector(page)
+
+                def _use_prefill_only_fallback(reason_label):
+                    print(f"[Browser] Continuing with regex/RAG pre-fill only ({str(reason_label)[:80]}); submit={_fallback_sel}")
                     if bot and active_chat_id:
-                        try: bot.send_message(active_chat_id, f"❌ {err_msg}")
-                        except: pass
-                    return False
-                    
+                        try: bot.send_message(active_chat_id, f"⚠️ AI mapping unavailable ({str(reason_label)[:80]}); proceeding with pre-filled fields + CAPTCHA check.")
+                        except Exception: pass
+                    return {"fields": [], "file_fields": [], "submit_selector": _fallback_sel}
+
+                if not mapping:
+                    if _prefill_done:
+                        mapping = _use_prefill_only_fallback("Gemini returned None")
+                    else:
+                        err_msg = "[Browser] Failed to map form fields with Gemini AI. Gemini returned None."
+                        print(err_msg)
+                        if bot and active_chat_id:
+                            try: bot.send_message(active_chat_id, f"❌ {err_msg}")
+                            except: pass
+                        return False
+
                 if "ERROR" in mapping:
                     err_msg = f"[Browser] Gemini AI crashed: {mapping['ERROR']}"
                     print(err_msg)
-                    if bot and active_chat_id:
-                        try: bot.send_message(active_chat_id, f"❌ {err_msg}")
-                        except: pass
-                    if "rate limit" in mapping["ERROR"].lower() or "limit exceeded" in mapping["ERROR"].lower() or "resource_exhausted" in mapping["ERROR"].lower():
-                        raise Exception("GEMINI_RATE_LIMIT")
-                    return False
+                    _err_l = str(mapping["ERROR"]).lower()
+                    if _prefill_done:
+                        mapping = _use_prefill_only_fallback(mapping["ERROR"])
+                    else:
+                        if bot and active_chat_id:
+                            try: bot.send_message(active_chat_id, f"❌ {err_msg}")
+                            except: pass
+                        if "rate limit" in _err_l or "limit exceeded" in _err_l or "resource_exhausted" in _err_l:
+                            raise Exception("GEMINI_RATE_LIMIT")
+                        return False
                     
                 print(f"[Browser] Gemini Mapping Result: {json.dumps(mapping, indent=2)}")
                 
@@ -2987,6 +3205,10 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                     selector = field.get("selector")
                     value = field.get("value")
                     if not selector:
+                        continue
+                    if selector in prefilled_selectors:
+                        print(f"[Prefill] Keeping regex/RAG pre-filled field {selector} (skipping AI overwrite).")
+                        filled_report.append(f"✅ {selector} → kept pre-fill")
                         continue
                     
                     # Detect __ASK_USER__ fields — Zero-Interruption Auto-Hallucinate
@@ -3104,8 +3326,28 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         value_str = str(value)
                         display_value = value_str[:40] + "..." if len(value_str) > 40 else value_str
                     try:
-                        locator = page.locator(selector).first
+                        field_scope, locator = _resolve_scope_locator(page, selector)
                         if locator.is_visible():
+                            try:
+                                if locator.get_attribute("data-myjob-prefilled") == "1":
+                                    filled_report.append(f"✅ {selector} → kept pre-fill")
+                                    continue
+                            except Exception:
+                                pass
+                            # Idempotency: if the control already holds exactly this
+                            # value (regex pre-fill or ATS pre-population), skip the
+                            # retype. Retyping would append or duplicate work.
+                            try:
+                                _tag_pre = locator.evaluate("el => el.tagName.toLowerCase()")
+                                if _tag_pre in ("input", "textarea"):
+                                    _type_pre = locator.evaluate("el => (el.type || '').toLowerCase()")
+                                    if _type_pre not in ("file", "checkbox", "radio", "hidden"):
+                                        if (locator.input_value(timeout=500) or "") == str(value):
+                                            filled_report.append(f"✅ {selector} → {display_value}")
+                                            time.sleep(random.uniform(0.1, 0.3))
+                                            continue
+                            except Exception:
+                                pass
                             locator.scroll_into_view_if_needed()
 
                             # Human hover: move mouse to field before interacting
@@ -3217,7 +3459,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                                     pass
                                 # Also dispatch JS input/change events for React/Angular forms
                                 try:
-                                    page.evaluate("""
+                                    field_scope.evaluate("""
                                         ([sel, val]) => {
                                             const el = document.querySelector(sel);
                                             if (!el) return;
@@ -3237,7 +3479,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         else:
                             # Element not visible — try JS scroll + force fill
                             try:
-                                page.evaluate("""
+                                field_scope.evaluate("""
                                     ([sel, val]) => {
                                         const el = document.querySelector(sel);
                                         if (!el) return;
@@ -3315,7 +3557,8 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                             file_to_upload = dynamic_resume if (dynamic_resume and os.path.exists(dynamic_resume)) else RESUME_FILE
                         
                         if file_to_upload and os.path.exists(file_to_upload):
-                            page.locator(selector).first.set_input_files(file_to_upload)
+                            file_scope, file_loc = _resolve_scope_locator(page, selector)
+                            file_loc.set_input_files(file_to_upload)
                             filled_report.append(f"📎 {file_type} uploaded via {selector} ({file_to_upload})")
                             print(f"[Browser] Uploaded {file_to_upload} successfully!")
                             time.sleep(random.uniform(1.0, 2.0))
@@ -3326,12 +3569,13 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         # Try to force upload by un-hiding the input element via JS
                         try:
                             if file_to_upload and os.path.exists(file_to_upload):
+                                file_scope, file_loc = _resolve_scope_locator(page, selector)
                                 # Make the hidden file input visible and interactable
-                                page.evaluate(f"document.querySelector('{selector}').style.display = 'block';")
-                                page.evaluate(f"document.querySelector('{selector}').style.visibility = 'visible';")
-                                page.evaluate(f"document.querySelector('{selector}').style.opacity = '1';")
-                                
-                                page.locator(selector).first.set_input_files(file_to_upload)
+                                file_scope.evaluate(f"document.querySelector('{selector}').style.display = 'block';")
+                                file_scope.evaluate(f"document.querySelector('{selector}').style.visibility = 'visible';")
+                                file_scope.evaluate(f"document.querySelector('{selector}').style.opacity = '1';")
+
+                                file_loc.set_input_files(file_to_upload)
                                 filled_report.append(f"⚡ {file_type} uploaded via {selector} (forced visibility)")
                                 print(f"[Browser] Forced upload for {file_to_upload} via visibility override")
                                 time.sleep(1.0)
@@ -3373,8 +3617,11 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                             )
                             if hit_pre.get("action") == "manual_external":
                                 application_submitted = True
+                                any_fields_filled = True
                                 submitted_manually_by_user = True
                                 filled_report.append("🙋 Application submitted manually by user (Telegram)")
+                                print("[HumanCaptcha] Pre-submit: user confirmed manual submission; marking applied and stopping.")
+                                break  # Terminal — user already applied externally; never submit the browser form
                             elif hit_pre.get("solved"):
                                 filled_report.append(f"🔐 CAPTCHA cleared by human ({hit_pre.get('reason')})")
                 except Exception as cap_e:
@@ -3406,7 +3653,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         print(f"[QA Report] Failed to send: {qe}")
                 
                 # Take screenshot AFTER filling fields
-                filled_screenshot_path = f"step_{step}_filled.png"
+                filled_screenshot_path = os.path.join(_shot_dir, f"step_{step}_filled.png")
                 page.screenshot(path=filled_screenshot_path)
                 
                 # ENHANCEMENT: Post-fill validation — ask Gemini if the form has any visible errors
@@ -3467,8 +3714,9 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                     print(f"[Browser] Clicking submit/next button: {playwright_selector}")
 
                     # Human hover: move to button, pause like reviewing the form, then click
+                    btn_scope = page
                     try:
-                        btn_loc = page.locator(playwright_selector).first
+                        btn_scope, btn_loc = _resolve_scope_locator(page, playwright_selector)
                         btn_box = btn_loc.bounding_box()
                         if btn_box:
                             bx = int(btn_box["x"] + btn_box["width"] / 2)
@@ -3481,7 +3729,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         pass
 
                     try:
-                        page.locator(playwright_selector).first.click()
+                        btn_scope.locator(playwright_selector).first.click()
                     except Exception as e:
                         print(f"[Browser] Error clicking submit button with Playwright (trying JS fallback): {e}")
                         try:
@@ -3515,7 +3763,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                                 return false;
                             }
                             """
-                            success_js = page.evaluate(js_click, submit_selector)
+                            success_js = btn_scope.evaluate(js_click, playwright_selector)
                             if success_js:
                                 print("[Browser] JS fallback click succeeded!")
                             else:
@@ -3529,7 +3777,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                     # ENHANCEMENT: Post-submit AI page verification
                     # Gemini looks at the page AFTER clicking submit to detect success/error/next step
                     try:
-                        post_submit_path = f"step_{step}_post_submit.png"
+                        post_submit_path = os.path.join(_shot_dir, f"step_{step}_post_submit.png")
                         page.screenshot(path=post_submit_path)
                         with open(post_submit_path, "rb") as ps_f:
                             post_bytes = ps_f.read()
@@ -3588,6 +3836,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                                         submitted_manually_by_user = True
                                         filled_report.append("🙋 Application submitted manually by user via Telegram")
                                         print("[HumanCaptcha] User confirmed manual submission; marking applied (user-confirmed).")
+                                        break  # Stop immediately — user already applied externally; never re-submit
                                     elif hitl_res.get("action") == "already_submitted":
                                         application_submitted = True
                                         any_fields_filled = True
@@ -3661,10 +3910,11 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                     
                     if bot and active_chat_id:
                         try:
-                            handoff_path = "handoff_stuck.png"
+                            handoff_path = os.path.join(_shot_dir, "handoff_stuck.png")
                             page.screenshot(path=handoff_path)
                             with open(handoff_path, "rb") as photo:
-                                bot.send_photo(active_chat_id, photo, caption="🚨 *Manual Handoff Required*\n\nThe bot is stuck. Click the link below to take over the browser and solve the form:\n\n🔗 http://localhost:7860/live\n\n_The bot is paused and waiting for you to finish._", parse_mode=None)
+                                _live_link = public_live_takeover_url()
+                                bot.send_photo(active_chat_id, photo, caption=f"🚨 *Manual Handoff Required*\n\nThe bot is stuck. Click the link below to take over the browser and solve the form:\n\n🔗 {_live_link}\n\n_The bot is paused and waiting for you to finish._", parse_mode=None)
                         except: pass
                         
                     # Wait for user to finish and hit resume
@@ -3735,7 +3985,13 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                 # Sync to Notion and capture status
                 try:
                     print("[Features] Syncing to Notion CRM...")
-                    public_screenshot_url = f"https://gokuuc-myjob-bot.hf.space/screenshots/{filename}"
+                    from urllib.parse import quote as _urlquote
+                    _pub_base = _public_base_url()
+                    _notion_tok = (os.getenv("DASHBOARD_TOKEN") or "").strip()
+                    public_screenshot_url = (
+                        f"{_pub_base}/screenshots/{filename}?token={_urlquote(_notion_tok, safe='')}"
+                        if _pub_base else None
+                    )
                     notion_success, notion_msg = sync_to_notion(job_url, full_jd, "Applied", gemini_client, groq_client=groq_client, screenshot_url=public_screenshot_url)
                     if notion_success:
                         notion_status = "✅ Synced to Notion CRM"
@@ -3920,7 +4176,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                 
             # Take error screenshot
             try:
-                err_path = "error_screenshot.png"
+                err_path = os.path.join(locals().get("_shot_dir") or "screenshots", "error_screenshot.png")
                 page.screenshot(path=err_path)
                 if bot and active_chat_id:
                     with open(err_path, "rb") as photo:
@@ -3957,6 +4213,10 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
             try:
                 if browser:
                     browser.close()
+            except Exception:
+                pass
+            try:
+                _shutil_run.rmtree(_shot_dir, ignore_errors=True)
             except Exception:
                 pass
 
@@ -5097,16 +5357,52 @@ def _dashboard_security_headers(resp):
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
     return resp
 
+def _public_base_url() -> str:
+    """Best-effort public origin for links shared outside the container."""
+    base = (os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
+    if base:
+        return base
+    space_host = (os.getenv("SPACE_HOST") or "").strip()
+    if space_host:
+        if not space_host.startswith(("http://", "https://")):
+            space_host = "https://" + space_host
+        return space_host.rstrip("/")
+    return ""
+
+
+def public_live_takeover_url() -> str:
+    """Live takeover URL including auth token query (needed by Telegram links)."""
+    from urllib.parse import urlsplit, parse_qsl, urlencode, urlunsplit
+    raw = (os.getenv("LIVE_HANDOFF_URL") or "").strip()
+    if not raw:
+        base = _public_base_url()
+        raw = (base + "/live") if base else "http://localhost:7860/live"
+    parts = urlsplit(raw)
+    qs = dict(parse_qsl(parts.query, keep_blank_values=True))
+    tok = (os.getenv("DASHBOARD_TOKEN") or "").strip()
+    if tok and "token" not in qs:
+        qs["token"] = tok
+    new_query = urlencode(qs)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, new_query, parts.fragment))
+
+
 @app.route("/live")
 def live_handoff():
     if not HANDOFF_ACTIVE:
         return "<h1>No active handoff required. Bot is running fine!</h1>", 200
-        
+
+    # Propagate the authenticated query token to XHR/img endpoints; escape user URLs.
+    import json as _json
+    from urllib.parse import quote as _urlquote
+    _tok = str(request.args.get("token") or "")
+    _tok_js = _json.dumps(_tok)
+    _safe_handoff_url = html.escape(str(HANDOFF_URL or ""))
+
     return f"""
     <html><head><title>Live Takeover Handoff</title></head>
     <body style='background:#111; color:white; font-family:sans-serif; text-align:center;'>
       <h2>🚨 Live Browser Takeover</h2>
-      <p style='color: #aaa;'>Job URL: {HANDOFF_URL}</p>
+      <p style='color: #aaa;'>Job URL: {_safe_handoff_url}</p>
       <div style="margin-bottom: 20px;">
         <button onclick="resumeBot()" style="padding:10px 20px; background:#10b981; color:white; border:none; border-radius:5px; cursor:pointer; font-size:16px; font-weight:bold;">▶️ Resume Bot Automation</button>
       </div>
@@ -5117,22 +5413,28 @@ def live_handoff():
       <p style='color: #ef4444; font-size: 14px;'>Click directly on the image below to interact with the webpage.</p>
       <img id="screen" src="/api/live_screenshot" style="max-width:90%; border:2px solid #333; border-radius:10px; cursor:crosshair; box-shadow: 0 0 20px rgba(0,0,0,0.5);" onclick="clickImage(event)">
       <script>
-        setInterval(() => document.getElementById('screen').src = '/api/live_screenshot?' + new Date().getTime(), 2000);
+        const LIVE_TOKEN = {_tok_js};
+        function withToken(url) {{
+          if (!LIVE_TOKEN) return url;
+          return url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(LIVE_TOKEN);
+        }}
+        document.getElementById('screen').src = withToken('/api/live_screenshot');
+        setInterval(() => document.getElementById('screen').src = withToken('/api/live_screenshot') + (LIVE_TOKEN ? '&' : '?') + 'ts=' + new Date().getTime(), 2000);
         function clickImage(e) {{
           const rect = e.target.getBoundingClientRect();
           const scaleX = e.target.naturalWidth / rect.width;
           const scaleY = e.target.naturalHeight / rect.height;
           const x = (e.clientX - rect.left) * scaleX;
           const y = (e.clientY - rect.top) * scaleY;
-          fetch('/api/live_action', {{ method:'POST', headers:{{'Content-Type':'application/json'}}, body:JSON.stringify({{action:'click', x:x, y:y}}) }});
+          fetch(withToken('/api/live_action'), {{ method:'POST', headers:{{'Content-Type':'application/json'}}, body:JSON.stringify({{action:'click', x:x, y:y}}) }});
         }}
         function sendType() {{
           const txt = document.getElementById('typeText').value;
-          fetch('/api/live_action', {{ method:'POST', headers:{{'Content-Type':'application/json'}}, body:JSON.stringify({{action:'type', text:txt}}) }});
+          fetch(withToken('/api/live_action'), {{ method:'POST', headers:{{'Content-Type':'application/json'}}, body:JSON.stringify({{action:'type', text:txt}}) }});
           document.getElementById('typeText').value = '';
         }}
         function resumeBot() {{
-          fetch('/api/live_resume', {{ method:'POST' }}).then(() => window.location.reload());
+          fetch(withToken('/api/live_resume'), {{ method:'POST' }}).then(() => window.location.reload());
         }}
       </script>
     </body></html>
@@ -8865,7 +9167,10 @@ def cleanup_system_resources():
 
     print("[Cleanup] Running periodic resource cleanup...")
     
-    # 1. Kill orphaned chromium/playwright processes
+    # 1. Kill ONLY truly orphaned browser processes (reparented to init, ppid == 1).
+    # Active browsers spawned by our live Python/Node driver or Botasaurus runs have a
+    # living parent PID and are never terminated here.
+    live_browser_running = False
     try:
         import psutil
     except ImportError:
@@ -8874,28 +9179,42 @@ def cleanup_system_resources():
     if psutil is not None:
         for proc in psutil.process_iter(['pid', 'name']):
             try:
-                name = proc.info['name'].lower()
-                if 'chrome' in name or 'chromium' in name or 'playwright' in name:
-                    if proc.pid != os.getpid():
-                        print(f"[Cleanup] Terminating orphaned process {name} (PID: {proc.pid})")
-                        proc.terminate()
+                name = (proc.info['name'] or '').lower()
+                if 'chrome' in name or 'chromium' in name:
+                    if proc.pid == os.getpid():
+                        continue
+                    try:
+                        if proc.ppid() != 1 or proc.status() == psutil.STATUS_ZOMBIE:
+                            live_browser_running = True
+                            continue
+                    except Exception:
+                        continue
+                    print(f"[Cleanup] Terminating orphaned process {name} (PID: {proc.pid})")
+                    proc.terminate()
             except Exception:
-                pass
+                continue
     else:
-        # Fallback to OS commands if psutil isn't ready
+        # Safe fallback without shell=True or blanket pkill: parse ps table for ppid==1
         try:
-            if os.name == 'nt':
-                os.system("taskkill /f /im chrome.exe /fi \"pid ne " + str(os.getpid()) + "\" 2>nul")
-                os.system("taskkill /f /im chromedriver.exe 2>nul")
-            else:
-                os.system("pkill -f -9 chromium 2>/dev/null")
-                os.system("pkill -f -9 chrome 2>/dev/null")
+            import subprocess as _sp
+            out = _sp.check_output(["ps", "-eo", "pid=,ppid=,comm="], text=True, timeout=10)
+            for line in out.splitlines():
+                parts = line.split(None, 2)
+                if len(parts) < 3:
+                    continue
+                pid_s, ppid_s, cname = parts
+                if ppid_s == "1" and ("chrome" in cname.lower() or "chromium" in cname.lower()):
+                    os.kill(int(pid_s), 15)
+            for line in out.splitlines():
+                parts = line.split(None, 2)
+                if len(parts) >= 3 and parts[1] != "1" and ("chrome" in parts[2].lower() or "chromium" in parts[2].lower()):
+                    live_browser_running = True
         except Exception as e:
-            print(f"[Cleanup] OS taskkill failed: {e}")
-            
-    # 2. Clean temporary chrome profile cache
+            print(f"[Cleanup] Process scan skipped: {e}")
+
+    # 2. Clean temporary chrome profile cache ONLY when no live browser is running
     cache_path = os.path.abspath("chrome_profile/Default/Cache")
-    if os.path.exists(cache_path):
+    if os.path.exists(cache_path) and not live_browser_running:
         try:
             import shutil
             shutil.rmtree(cache_path)
@@ -8953,10 +9272,14 @@ def thread_supervisor():
         # This reduces the supervisor's own CPU overhead by 4x.
         time.sleep(60)
 
+# Start module-level background workers only now that every target/function exists.
+_start_background_workers()
+
+
 if __name__ == "__main__":
     # Start the supervisor thread to spawn and maintain all workers
     supervisor_thread = Thread(target=thread_supervisor, daemon=True, name="Supervisor")
     supervisor_thread.start()
 
     # Start Flask on port 7860
-    app.run(host="0.0.0.0", port=7860)
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", "7860")))

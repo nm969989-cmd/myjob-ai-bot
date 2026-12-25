@@ -271,7 +271,9 @@ class TestAdapterContractAndFields:
         monkeypatch.setattr(ea, "resolve_resume_path", lambda profile=None: None)
         page = _FakePage(lambda s: s == "input[name*='location']")
         res = ea.execute_greenhouse_adapter(page, {"full_name": "Asha Rao", "email": "a@x.com"})
-        assert res["status"] == "filled_handoff"
+        # Only a location selector existed and profile has no location -> 0 fields filled,
+        # so adapter must honestly report failure (hands off to generic AI flow).
+        assert res["status"] == "failed"
         assert not [e for e in page.events if e[0] == "fill"]
 
     def test_lever_comment_not_hardcoded_fresher(self):

@@ -219,6 +219,25 @@ def _clear_buttons(bot, req: _HumanRequest, note: str = "") -> None:
             pass
 
 
+def _public_live_takeover_url() -> str:
+    """Build the /live takeover link with SPACE_HOST fallback and auth token."""
+    from urllib.parse import urlsplit, parse_qsl, urlencode, urlunsplit
+    raw = (os.getenv("LIVE_HANDOFF_URL") or "").strip()
+    if not raw:
+        base = (os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
+        if not base and (os.getenv("SPACE_HOST") or "").strip():
+            base = (os.environ["SPACE_HOST"].strip().rstrip("/"))
+            if not base.startswith(("http://", "https://")):
+                base = "https://" + base
+        raw = (base + "/live") if base else "http://localhost:7860/live"
+    parts = urlsplit(raw)
+    qs = dict(parse_qsl(parts.query, keep_blank_values=True))
+    tok = (os.getenv("DASHBOARD_TOKEN") or "").strip()
+    if tok and "token" not in qs:
+        qs["token"] = tok
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(qs), parts.fragment))
+
+
 def request_human_solve(
     page,
     bot,
@@ -275,7 +294,7 @@ def request_human_solve(
             "• Tap *Skip* to leave this one unsubmitted."
         )
         markup = _build_markup(req_id)
-        live_url = (os.getenv("LIVE_HANDOFF_URL") or "http://localhost:7860/live").strip()
+        live_url = _public_live_takeover_url()
         caption += (
             "\n\n🖥️ *Live browser takeover (click CAPTCHA remotely):*\n"
             f"{live_url}\n"

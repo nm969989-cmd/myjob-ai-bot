@@ -343,6 +343,40 @@ def _default_timeout(timeout: Optional[float] = None) -> float:
 # Page helpers
 # ---------------------------------------------------------------------------
 
+def _eval_scopes(page, scope=None) -> list:
+    """Ordered JS evaluation scopes: preferred scope, main page, then child frames.
+
+    Uses ``page`` itself for the main scope so existing unit-test mocks that patch
+    ``page.evaluate`` continue to intercept main-frame evaluations.
+    """
+    out = []
+
+    def _add(target):
+        if target is None:
+            return
+        for existing in out:
+            if existing is target:
+                return
+        out.append(target)
+
+    if scope is not None:
+        _add(scope)
+    _add(page)
+    main_fr = getattr(page, "main_frame", None)
+    try:
+        frames = list(getattr(page, "frames", None) or [])
+    except Exception:
+        frames = []
+    for fr in frames:
+        try:
+            if main_fr is not None and fr is main_fr:
+                continue
+            _add(fr)
+        except Exception:
+            continue
+    return out
+
+
 def install_hooks(page) -> None:
     """Install reCAPTCHA hooks for future documents and the current page."""
     try:
@@ -355,14 +389,50 @@ def install_hooks(page) -> None:
         page.evaluate(INIT_HOOK_JS)
     except Exception:
         pass
+    # Also install in already-loaded child frames (add_init_script only fires on future nav).
+    main_fr = getattr(page, "main_frame", None)
+    try:
+        for fr in (list(getattr(page, "frames", None) or [])):
+            try:
+                if main_fr is not None and fr is main_fr:
+                    continue
+                fr.evaluate(INIT_HOOK_JS)
+            except Exception:
+                continue
+    except Exception:
+        pass
 
 
 def _body_text(page, limit: int = 12000) -> str:
+    """Visible text of main frame plus child frames (embedded ATS confirmation/verification text)."""
+    parts: list[str] = []
+    parts_size = 0
     try:
         txt = page.locator("body").inner_text(timeout=2000) or ""
-        return txt.lower()[:limit]
+        if txt:
+            parts.append(txt)
+            parts_size += len(txt)
     except Exception:
-        return ""
+        pass
+    main_frame = getattr(page, "main_frame", None)
+    deadline = time.time() + 4.0
+    checked = 0
+    for fr in (getattr(page, "frames", None) or []):
+        if checked >= 8 or time.time() >= deadline:
+            break
+        try:
+            if main_frame is not None and fr is main_frame:
+                continue
+            checked += 1
+            ftxt = fr.locator("body").inner_text(timeout=400) or ""
+            if ftxt:
+                parts.append(ftxt)
+                parts_size += len(ftxt)
+        except Exception:
+            continue
+        if parts_size >= limit:
+            break
+    return "\n".join(parts).lower()[:limit]
 
 
 def page_says_blocked(page) -> bool:
@@ -393,11 +463,14 @@ def click_selector(page, selector: str) -> bool:
         return False
 
 
-def is_challenge_open(page) -> bool:
-    try:
-        return bool(page.evaluate(CHALLENGE_OPEN_JS))
-    except Exception:
-        return False
+def is_challenge_open(page, scope=None) -> bool:
+    for sc in _eval_scopes(page, scope):
+        try:
+            if sc.evaluate(CHALLENGE_OPEN_JS):
+                return True
+        except Exception:
+            continue
+    return False
 
 
 def detect_captcha(page, allow_v3: bool = False) -> Optional[Dict[str, Any]]:
@@ -405,18 +478,24 @@ def detect_captcha(page, allow_v3: bool = False) -> Optional[Dict[str, Any]]:
 
     ``allow_v3=False`` never reports v3 on pages that merely load ``grecaptcha``.
     """
-    try:
-        info = page.evaluate(DETECT_JS, {"allowV3": bool(allow_v3)})
-    except Exception:
-        return None
-    if not isinstance(info, dict) or not info.get("type"):
-        return None
-    if not info.get("pageurl"):
+    arg = {"allowV3": bool(allow_v3)}
+    for sc in _eval_scopes(page):
         try:
-            info["pageurl"] = page.url
+            info = sc.evaluate(DETECT_JS, arg)
         except Exception:
-            info["pageurl"] = ""
-    return info
+            continue
+        if not isinstance(info, dict) or not info.get("type"):
+            continue
+        if not info.get("pageurl"):
+            try:
+                info["pageurl"] = (getattr(sc, "url", "") or "") if sc is not page else (page.url or "")
+            except Exception:
+                try:
+                    info["pageurl"] = page.url or ""
+                except Exception:
+                    info["pageurl"] = ""
+        return info
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -438,26 +517,48 @@ def click_recaptcha_checkbox(page) -> bool:
                 return True
         except Exception:
             pass
+    # Nested anchor iframes (e.g. reCAPTCHA inside a cross-origin Greenhouse embed iframe)
+    main_fr = getattr(page, "main_frame", None)
+    try:
+        frames = list(getattr(page, "frames", None) or [])
+    except Exception:
+        frames = []
+    for fr in frames:
+        try:
+            if main_fr is not None and fr is main_fr:
+                continue
+            furl = fr.url or ""
+            if not isinstance(furl, str) or ("recaptcha" not in furl) or ("bframe" in furl):
+                continue
+            anchor = fr.locator("#recaptcha-anchor").first
+            if anchor.count() and anchor.is_visible():
+                anchor.click()
+                return True
+        except Exception:
+            continue
     return False
 
 
-def read_token(page) -> str:
-    """Read the current response token from the page, '' when absent."""
-    try:
-        token = page.evaluate(WAIT_TOKEN_JS)
-        return token if isinstance(token, str) else ""
-    except Exception:
-        return ""
+def read_token(page, scope=None) -> str:
+    """Read the current response token from main frame or child frames, '' when absent."""
+    for sc in _eval_scopes(page, scope):
+        try:
+            token = sc.evaluate(WAIT_TOKEN_JS)
+            if isinstance(token, str) and token:
+                return token
+        except Exception:
+            continue
+    return ""
 
 
-def _poll_for_token_or_challenge(page, timeout: float, poll: float = 0.5) -> str:
+def _poll_for_token_or_challenge(page, timeout: float, poll: float = 0.5, scope=None) -> str:
     """Poll until a token appears, a bframe challenge opens, or timeout."""
     deadline = time.time() + max(0.0, timeout)
     while True:
-        token = read_token(page)
+        token = read_token(page, scope=scope)
         if token:
             return token
-        if is_challenge_open(page):
+        if is_challenge_open(page, scope=scope):
             return ""  # image/audio challenge opened -> escalate to audio solver
         if time.time() >= deadline:
             return ""
@@ -874,13 +975,25 @@ def _solve_with_provider(info: Dict[str, Any], timeout: Optional[float] = None) 
     )
 
 
-def inject_token(page, token: str, kind: str, sitekey: Optional[str] = None) -> Dict[str, Any]:
-    """Write ``token`` into existing response fields and invoke the site callback."""
-    try:
-        res = page.evaluate(INJECT_JS, [token, kind, sitekey])
-        return res if isinstance(res, dict) else {"injected": False, "callbackCalled": False}
-    except Exception as e:
-        return {"injected": False, "callbackCalled": False, "error": str(e)[:160]}
+def inject_token(page, token: str, kind: str, sitekey: Optional[str] = None, scope=None) -> Dict[str, Any]:
+    """Write ``token`` into existing response fields and invoke the site callback.
+
+    Tries the main frame first, then child frames (cross-origin ATS embeds). Stops
+    at the first document where a response field or matching widget callback accepted it.
+    """
+    last_err = ""
+    for sc in _eval_scopes(page, scope):
+        try:
+            res = sc.evaluate(INJECT_JS, [token, kind, sitekey])
+        except Exception as e:
+            last_err = str(e)[:160]
+            continue
+        if isinstance(res, dict) and (res.get("injected") or res.get("callbackCalled")):
+            return res
+    out: Dict[str, Any] = {"injected": False, "callbackCalled": False}
+    if last_err:
+        out["error"] = last_err
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -930,11 +1043,14 @@ def solve_captcha_on_page(
     if click_first is None:
         click_first = _env_flag("CAPTCHA_CLICK_FIRST", True)
 
-    # Free path 1: click visible v2 checkbox, short poll (bails if bframe opens).
+    # Free path 1: click visible v2 checkbox, poll until token appears or a
+    # challenge opens. 10s tolerates slow networks/test keys (the poll returns
+    # immediately if a bframe challenge opens, so a longer window costs nothing
+    # when the click actually triggers an image challenge).
     if click_first and info.get("type") == "recaptcha_v2" and not info.get("invisible"):
         try:
             if click_recaptcha_checkbox(page):
-                token = _poll_for_token_or_challenge(page, timeout=4.0)
+                token = _poll_for_token_or_challenge(page, timeout=10.0)
                 if token:
                     out.update(success=True, solver="human_click", reason="solved_by_click")
                     return out

@@ -358,19 +358,7 @@ def resolve_ats_url_info(url: str, timeout: Optional[float] = None, session=None
     if not is_enabled():
         return {"url": url, "changed": False, "ats": None, "reason": "disabled"}
 
-    # Try direct normalization of ?for=<board>&token=<id> before cache/network.
-    try:
-        p = urlparse(url)
-        if (p.hostname or "").lower() in ("boards.greenhouse.io", "job-boards.greenhouse.io") and "/embed/job_app" in p.path:
-            qs = parse_qs(p.query)
-            board = (qs.get("for") or [""])[0].strip()
-            tok = (qs.get("token") or [""])[0].strip()
-            if board and tok.isdigit() and board.lower() not in _GH_RESERVED_SLUGS:
-                cands = [("greenhouse", board, tok)]
-                return _resolve_candidates(url, cands, timeout, session, cache_lookup=True)
-    except Exception:
-        pass
-
+    # Check cache BEFORE any network path (including ?for=&token= embed fast-path).
     cache_path = _cache_file_path()
     with _CACHE_LOCK:
         cache = _load_cache(cache_path)
@@ -385,6 +373,19 @@ def resolve_ats_url_info(url: str, timeout: Optional[float] = None, session=None
                     "ats": entry.get("ats") or None,
                     "reason": "cache_hit",
                 }
+
+    # Try direct normalization of ?for=<board>&token=<id> without fetching page HTML.
+    try:
+        p = urlparse(url)
+        if (p.hostname or "").lower() in ("boards.greenhouse.io", "job-boards.greenhouse.io") and "/embed/job_app" in p.path:
+            qs = parse_qs(p.query)
+            board = (qs.get("for") or [""])[0].strip()
+            tok = (qs.get("token") or [""])[0].strip()
+            if board and tok.isdigit() and board.lower() not in _GH_RESERVED_SLUGS:
+                cands = [("greenhouse", board, tok)]
+                return _resolve_candidates(url, cands, timeout, session, cache_lookup=True)
+    except Exception:
+        pass
 
     info = _resolve_uncached(url, timeout, session)
     with _CACHE_LOCK:

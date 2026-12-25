@@ -392,16 +392,30 @@ def create_botasaurus_driver(headless: bool = None, profile_dir: str = None, pro
     return driver
 
 
+CF_INTERSTITIAL_DOM_JS = (
+    "return !!document.querySelector("
+    "'#challenge-form, #challenge-running, form[action*=\"__cf_chl\"], "
+    "script[src*=\"cdn-cgi/challenge-platform\"]');"
+)
+
+
 def is_cloudflare_blocked(driver) -> bool:
-    """True if Botasaurus or page text still shows a Cloudflare challenge."""
+    """True if the page is still showing a Cloudflare interstitial challenge.
+
+    Note: Botasaurus's ``driver.is_bot_detected_by_cloudflare()`` stays True even
+    AFTER passing a real Cloudflare challenge (verified on nowsecure.nl) and also
+    returns True on ordinary forms that merely embed a Turnstile widget, so it is
+    not used as a signal. Require explicit interstitial evidence instead: the
+    challenge title, challenge DOM/script markers, or short-page text markers.
+    """
     try:
-        if driver.is_bot_detected_by_cloudflare():
+        title = (driver.title or "").strip().lower()
+        if title == "just a moment...":
             return True
     except Exception:
         pass
     try:
-        title = (driver.title or "").strip().lower()
-        if title == "just a moment...":
+        if driver.run_js(CF_INTERSTITIAL_DOM_JS):
             return True
     except Exception:
         pass

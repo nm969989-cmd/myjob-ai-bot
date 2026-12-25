@@ -280,12 +280,31 @@ STANDARD_FIELD_MAP = [
 ]
 
 
+def _prefill_scopes(page) -> list:
+    """Return [main page proxy, ...child frames] so pre-fill works inside iframes too."""
+    scopes = [page]
+    main_fr = getattr(page, "main_frame", None)
+    try:
+        frames = list(getattr(page, "frames", None) or [])
+    except Exception:
+        frames = []
+    for fr in frames:
+        try:
+            if main_fr is not None and fr is main_fr:
+                continue
+            scopes.append(fr)
+        except Exception:
+            continue
+    return scopes
+
+
 def apply_regex_fallback(page, profile: dict) -> list:
     """
-    Tries to fill all STANDARD_FIELD_MAP entries using direct Playwright selectors.
-    Fires React/Vue-compatible input events after filling.
-    Returns a list of (selector, value) pairs that were successfully filled,
-    so the main AI engine knows which fields to SKIP.
+    Tries to fill all STANDARD_FIELD_MAP entries using direct Playwright selectors
+    on both the main page and child frames (embedded ATS iframes).
+    Fires React/Vue-compatible input events and marks elements with
+    ``data-myjob-prefilled="1"`` so later passes never overwrite them.
+    Returns a list of (selector, value) pairs that were successfully filled.
     """
     filled = []
     full_name = profile.get("full_name", profile.get("name", ""))
@@ -306,42 +325,40 @@ def apply_regex_fallback(page, profile: dict) -> list:
             continue
 
         for selector in field["selectors"]:
-            try:
-                el = page.locator(selector).first
-                if el.count() == 0:
-                    continue
-                if not el.is_visible(timeout=600):
-                    continue
-                if el.is_disabled():
-                    continue
+            done_for_field = False
+            for scope in _prefill_scopes(page):
+                if done_for_field:
+                    break
+                try:
+                    el = scope.locator(selector).first
+                    if el.count() == 0:
+                        continue
+                    if not el.is_visible(timeout=600):
+                        continue
+                    if el.is_disabled():
+                        continue
 
-                # Clear then fill
-                el.click(delay=random.randint(30, 80))
-                time.sleep(random.uniform(0.05, 0.15))
-                el.fill(str(value))
+                    # Clear then fill
+                    el.click(delay=random.randint(30, 80))
+                    time.sleep(random.uniform(0.05, 0.15))
+                    el.fill(str(value))
+                    # Native setter + React events on the exact element in its own document
+                    el.evaluate("""(target, val) => {
+                        if (!target) return;
+                        const niv = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')
+                                 || Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value');
+                        if (niv) niv.set.call(target, val);
+                        target.setAttribute('data-myjob-prefilled', '1');
+                        ['input','change','blur'].forEach(ev => target.dispatchEvent(new Event(ev, {bubbles: true})));
+                    }""", str(value))
 
-                # Fire React/Vue synthetic events so frameworks register the change
-                page.evaluate("""
-                    ([sel, val]) => {
-                        const el = document.querySelector(sel);
-                        if (!el) return;
-                        const niv = Object.getOwnPropertyDescriptor(
-                            window.HTMLInputElement.prototype, 'value') ||
-                            Object.getOwnPropertyDescriptor(
-                            window.HTMLTextAreaElement.prototype, 'value');
-                        if (niv) niv.set.call(el, val);
-                        ['input','change','blur'].forEach(ev =>
-                            el.dispatchEvent(new Event(ev, {bubbles: true}))
-                        );
-                    }
-                """, [selector, str(value)])
-
-                print(f"[Regex Fallback] ✅ Filled '{selector}' → '{str(value)[:40]}'")
-                filled.append((selector, str(value)))
-                time.sleep(random.uniform(0.15, 0.35))
-                break  # Move to next field once filled
-            except Exception:
-                continue
+                    print(f"[Regex Fallback] ✅ Filled '{selector}' → '{str(value)[:40]}'")
+                    filled.append((selector, str(value)))
+                    time.sleep(random.uniform(0.15, 0.35))
+                    done_for_field = True
+                    break  # Move to next field once filled
+                except Exception:
+                    continue
 
     print(f"[Regex Fallback] Pre-filled {len(filled)} standard fields without calling Gemini.")
     return filled
@@ -447,8 +464,11 @@ def apply_rag_memory_fallback(page, qa_memory: dict = None, profile: dict = None
     filled = []
     
     # 1. Comprehensive DOM evaluation across labels, containers, legends, aria tags
-    try:
-        field_elements = page.evaluate("""() => {
+    #    Run per scope (main page + child iframes) so embedded ATS forms are included.
+    field_elements = []
+    for _scope in _prefill_scopes(page):
+      try:
+        _scope_items = _scope.evaluate("""() => {
             let result = [];
             const elements = document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="image"]), textarea, select');
             elements.forEach(el => {
@@ -497,9 +517,14 @@ def apply_rag_memory_fallback(page, qa_memory: dict = None, profile: dict = None
                 }
             });
             return result;
-        }""")
-    except Exception as e:
-        print(f"[RAG Memory] Failed to evaluate form controls: {e}")
+        }""") or []
+        for _it in _scope_items:
+            if isinstance(_it, dict):
+                _it["_scope"] = _scope
+                field_elements.append(_it)
+      except Exception as e:
+        print(f"[RAG Memory] Failed to evaluate form controls in scope: {e}")
+    if not field_elements:
         return []
 
     # Heuristic category triggers for common HR screening questions
@@ -540,6 +565,7 @@ def apply_rag_memory_fallback(page, qa_memory: dict = None, profile: dict = None
     ]
 
     for item in field_elements:
+        scope = item.get("_scope") or page
         q_text = item["question"]
         selector = item["selector"]
         tag = item["tag"]
@@ -573,9 +599,14 @@ def apply_rag_memory_fallback(page, qa_memory: dict = None, profile: dict = None
         # 3. Apply answer if confidence > 65%
         if best_ratio >= 0.65 and best_match_answer:
             try:
-                el = page.locator(selector).first
+                el = scope.locator(selector).first
                 if el.count() == 0 or not el.is_visible(timeout=400) or el.is_disabled():
                     continue
+                try:
+                    if el.get_attribute("data-myjob-prefilled") == "1":
+                        continue  # Already filled by regex pre-fill — never overwrite
+                except Exception:
+                    pass
 
                 if tag == "select":
                     # Try matching option by label or value
@@ -598,14 +629,19 @@ def apply_rag_memory_fallback(page, qa_memory: dict = None, profile: dict = None
                     el.click(delay=random.randint(20, 60))
                     time.sleep(0.05)
                     el.fill(str(best_match_answer))
-                    page.evaluate("""([sel, val]) => {
-                        const el = document.querySelector(sel);
-                        if (!el) return;
+                    el.evaluate("""(target, val) => {
+                        if (!target) return;
                         const niv = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')
                                  || Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value');
-                        if (niv) niv.set.call(el, val);
-                        ['input','change','blur'].forEach(ev => el.dispatchEvent(new Event(ev, {bubbles: true})));
-                    }""", [selector, str(best_match_answer)])
+                        if (niv) niv.set.call(target, val);
+                        target.setAttribute('data-myjob-prefilled', '1');
+                        ['input','change','blur'].forEach(ev => target.dispatchEvent(new Event(ev, {bubbles: true})));
+                    }""", str(best_match_answer))
+
+                try:
+                    el.evaluate("(target) => { if (target && target.setAttribute) target.setAttribute('data-myjob-prefilled', '1'); }")
+                except Exception:
+                    pass
 
                 print(f"[RAG Memory] 🧠 Vector Match ({int(best_ratio*100)}%): '{q_text[:35]}' → '{str(best_match_answer)[:30]}'")
                 filled.append((selector, str(best_match_answer)))

@@ -2,26 +2,36 @@ import os
 import re
 import time
 import random
+import secrets
 import string
 import imaplib
 import email as email_lib
 
-# Secure Vault for enterprise accounts
+# Local credential store (0600 perms; gitignored). Plaintext at rest — protect host access.
 VAULT_FILE = "enterprise_vault.txt"
 
 def save_to_vault(platform, url, email, password):
-    """Saves generated credentials to a secure local vault."""
+    """Append generated credentials to the local store restricted to owner-only (0600)."""
     try:
-        with open(VAULT_FILE, "a", encoding="utf-8") as f:
-            f.write(f"[{platform}] {url} | {email} | {password}\n")
+        fd = os.open(VAULT_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            with os.fdopen(fd, "a", encoding="utf-8") as f:
+                f.write(f"[{platform}] {url} | {email} | {password}\n")
+            os.chmod(VAULT_FILE, 0o600)
+        except Exception:
+            try:
+                os.close(fd)
+            except Exception:
+                pass
+            raise
     except Exception as e:
         print(f"[Vault] Error saving: {e}")
 
 def generate_secure_password():
-    """Generates a highly secure password that passes all enterprise checks."""
+    """Generates a cryptographically random password passing enterprise complexity rules."""
     chars = string.ascii_letters + string.digits + "!@#$%^&*"
     while True:
-        pwd = ''.join(random.choice(chars) for _ in range(16))
+        pwd = ''.join(secrets.choice(chars) for _ in range(16))
         if (any(c.islower() for c in pwd) and any(c.isupper() for c in pwd) and
             any(c.isdigit() for c in pwd) and any(c in "!@#$%^&*" for c in pwd)):
             return pwd
@@ -130,6 +140,65 @@ def normalize_adapter_result(res):
     return {"status": "failed", "detail": "adapter_failed_or_exception"}
 
 
+def _scope_candidates(page):
+    out = [page]
+    main_frame = getattr(page, "main_frame", None)
+    try:
+        for fr in (getattr(page, "frames", None) or []):
+            if main_frame is not None and fr is main_frame:
+                continue
+            out.append(fr)
+    except Exception:
+        pass
+    return out
+
+
+def _has_matching_field(scope, sels, require_form=False):
+    for s in sels:
+        try:
+            loc = scope.locator(s).first
+            if loc.count() == 0 or not loc.is_visible():
+                continue
+            if require_form:
+                try:
+                    if not loc.evaluate("el => !!el.closest('form')"):
+                        continue
+                except Exception:
+                    pass
+            return True
+        except Exception:
+            continue
+    return False
+
+
+def _resolve_adapter_scope(page, selectors, max_rounds: int = 6):
+    """Return main page or the child frame containing the real job form fields.
+
+    Specific selectors are checked before weak ones (e.g. generic ``input[type='file']``
+    or ``#email`` can exist on an outer page's newsletter/footer widget). Matches
+    inside a ``<form>`` are preferred over loose page widgets. Uses an iteration
+    bound (not wall-clock) so tests that stub time.sleep stay fast.
+    """
+    sels = list(selectors or [])
+    strong = [x for x in sels if "type='file'" not in x and 'type="file"' not in x]
+    weak = [x for x in sels if x not in strong] or sels
+    tiers = ([strong, weak] if strong else [weak])
+    rounds = max(1, int(max_rounds))
+
+    for t_idx, tier in enumerate(tiers):
+        if not tier:
+            continue
+        attempts = rounds if t_idx == 0 else 1
+        for require_form in (True, False):
+            for attempt in range(attempts):
+                for scope in _scope_candidates(page):
+                    if _has_matching_field(scope, tier, require_form=require_form):
+                        return scope
+                if attempt < attempts - 1:
+                    time.sleep(0.4)
+    return page
+
+
 def _profile_location(profile):
     profile = profile or {}
     return (
@@ -195,29 +264,37 @@ def execute_lever_adapter(page, profile):
             apply_btn.click()
             time.sleep(2.5)
 
+        # Prefer a child frame if the form is rendered inside an embedded ATS iframe
+        scope = _resolve_adapter_scope(
+            page, ["input[name='name']", "input[name='email']", "input[type='file']"], max_rounds=3
+        )
+
         # 2. Upload Resume
-        resume_input = page.locator("input[type='file'][name='resume'], input[type='file']").first
+        uploaded = []
+        resume_input = scope.locator("input[type='file'][name='resume'], input[type='file']").first
         if resume_input.is_visible(timeout=2000):
             resume_path = resolve_resume_path(profile)
             if resume_path:
                 print(f"[Lever Adapter] Uploading resume: {resume_path}")
                 resume_input.set_input_files(resume_path)
+                uploaded.append(resume_path)
                 time.sleep(3.0)
             else:
                 print("[Lever Adapter] ⚠️ Resume file not found.")
 
         # 3. Fill standard fields with React-compatible native setter
+        filled_fields = []
         def lever_fill(selector, value):
             if not value:
                 return
             try:
-                el = page.locator(selector).first
+                el = scope.locator(selector).first
                 if el.is_visible(timeout=1000):
                     el.click()
                     time.sleep(0.2)
                     el.fill(str(value))
                     # Fire React synthetic events
-                    page.evaluate("""
+                    scope.evaluate("""
                         ([sel, val]) => {
                             const el = document.querySelector(sel);
                             if (!el) return;
@@ -229,6 +306,7 @@ def execute_lever_adapter(page, profile):
                             );
                         }
                     """, [selector, str(value)])
+                    filled_fields.append(selector)
             except Exception as ex:
                 print(f"[Lever Adapter] Field {selector} skipped: {ex}")
 
@@ -246,6 +324,9 @@ def execute_lever_adapter(page, profile):
             lever_fill(selector, value)
             time.sleep(random.uniform(0.2, 0.5))
 
+        if not filled_fields and not uploaded:
+            print("[Lever Adapter] ⚠️ No Lever form fields matched on this page; handing to generic flow.")
+            return {"status": "failed", "detail": "no_lever_fields_matched"}
         print("[Lever Adapter] Core fields pre-filled. Handing back to AI engine for custom questions & verified submit...")
         return {"status": "filled_handoff", "detail": "lever_core_prefilled"}
     except Exception as e:
@@ -274,12 +355,21 @@ def execute_greenhouse_adapter(page, profile, bot_email=None, bot_password=None)
             except Exception:
                 pass
 
+        # Scope to child frame if Greenhouse form is inside an embedded iframe
+        # (e.g. employer career page loading embed/job_app after clicking Apply).
+        scope = _resolve_adapter_scope(
+            page,
+            ["#first_name", "#email", "#job_application_email", "input[type='file']"],
+            max_rounds=6,
+        )
+
+        filled_fields = []
         def gh_fill(selector, value):
             """Fill a Greenhouse field and fire all necessary events."""
             if not value:
                 return False
             try:
-                el = page.locator(selector).first
+                el = scope.locator(selector).first
                 if el.is_visible(timeout=1500):
                     el.scroll_into_view_if_needed()
                     el.click()
@@ -295,7 +385,7 @@ def execute_greenhouse_adapter(page, profile, bot_email=None, bot_password=None)
                                 el.select_option(index=1)
                     else:
                         el.fill(str(value))
-                        page.evaluate("""
+                        scope.evaluate("""
                             ([sel, val]) => {
                                 const el = document.querySelector(sel);
                                 if (!el) return;
@@ -308,6 +398,7 @@ def execute_greenhouse_adapter(page, profile, bot_email=None, bot_password=None)
                             }
                         """, [selector, str(value)])
                     time.sleep(random.uniform(0.2, 0.5))
+                    filled_fields.append(selector)
                     return True
             except Exception as ex:
                 print(f"[Greenhouse Adapter] Skipping {selector}: {ex}")
@@ -341,6 +432,7 @@ def execute_greenhouse_adapter(page, profile, bot_email=None, bot_password=None)
             gh_fill("#job_application_location",    loc)
 
         # 3. Upload Resume
+        uploaded = []
         for resume_sel in [
             "input[type='file'][name*='resume']",
             "input[type='file'][id*='resume']",
@@ -348,16 +440,17 @@ def execute_greenhouse_adapter(page, profile, bot_email=None, bot_password=None)
             "input[type='file']",
         ]:
             try:
-                file_el = page.locator(resume_sel).first
+                file_el = scope.locator(resume_sel).first
                 if file_el.count() > 0:
                     resume_path = resolve_resume_path(profile)
                     if resume_path:
                         # Force-unhide the element if hidden
                         try:
-                            page.evaluate(f"document.querySelector('{resume_sel}').style.display='block'")
+                            scope.evaluate(f"document.querySelector('{resume_sel}').style.display='block'")
                         except Exception:
                             pass
                         file_el.set_input_files(resume_path)
+                        uploaded.append(resume_path)
                         print(f"[Greenhouse Adapter] ✅ Resume uploaded via {resume_sel}")
                         time.sleep(2.5)
                         break
@@ -373,8 +466,11 @@ def execute_greenhouse_adapter(page, profile, bot_email=None, bot_password=None)
             "select[id*='veteran']", "select[name*='veteran']",
             "select[id*='disability']", "select[name*='disability']",
         ]
-        _select_prefer_not_to_say(page, eeo_selectors)
+        _select_prefer_not_to_say(scope, eeo_selectors)
 
+        if not filled_fields and not uploaded:
+            print("[Greenhouse Adapter] ⚠️ No Greenhouse form fields matched on this page; handing to generic flow.")
+            return {"status": "failed", "detail": "no_greenhouse_fields_matched"}
         # 5. Do NOT click submit prematurely (custom required questions and CAPTCHA
         # are usually still empty). Hand off to the AI loop which completes custom
         # questions, solves CAPTCHA, submits, and verifies confirmation honestly.
@@ -407,7 +503,12 @@ def execute_workday_adapter(page, profile, bot_email, bot_password):
 
         # 2. Handle Login wall
         email_field = page.locator("input[type='email'], [data-automation-id='email']").first
+        _did_auth_step = False
         if email_field.is_visible(timeout=5000):
+            if not bot_email or not bot_password:
+                print("[Workday Adapter] ⚠️ BOT_EMAIL / BOT_EMAIL_PASSWORD not configured; skipping login wall.")
+                return {"status": "failed", "detail": "workday_credentials_missing"}
+            _did_auth_step = True
             print("[Workday Adapter] Login wall detected.")
             email_field.fill(bot_email)
             pass_field = page.locator("input[type='password'], [data-automation-id='password']").first
@@ -471,8 +572,10 @@ def execute_workday_adapter(page, profile, bot_email, bot_password):
                         else:
                             print("[Workday Adapter] ⚠️ Could not fetch OTP. Manual intervention needed.")
 
-        print("[Workday Adapter] Auth step complete. Handing off to form engine...")
-        return {"status": "filled_handoff", "detail": "workday_auth_handoff"}
+        if _did_auth_step:
+            print("[Workday Adapter] Auth step complete. Handing off to form engine...")
+            return {"status": "filled_handoff", "detail": "workday_auth_handoff"}
+        return {"status": "failed", "detail": "workday_login_wall_not_matched"}
     except Exception as e:
         print(f"[Workday Adapter] Failed: {e}")
         return {"status": "failed", "detail": str(e)[:120]}

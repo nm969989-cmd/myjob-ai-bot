@@ -8,6 +8,10 @@ WORKDIR /app
 
 # Copy requirements and install dependencies as root
 COPY requirements.txt .
+# Install ffmpeg for reCAPTCHA audio transcription and xvfb for headful/virtual-display runs
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg xvfb \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN pip install --no-cache-dir -r requirements.txt \
     && python -m playwright install --with-deps chromium
 
@@ -15,10 +19,17 @@ RUN pip install --no-cache-dir -r requirements.txt \
 COPY . .
 
 # Change ownership of the folder to user 1000 so Hugging Face can write screenshots to it!
-RUN chown -R 1000:1000 /app
+# Create a writable HOME for user 1000 so Camoucat browser cache lives somewhere readable at runtime.
+RUN mkdir -p /home/user && chown -R 1000:1000 /app /home/user
+ENV HOME=/home/user
+ENV PATH=/home/user/.local/bin:$PATH
 
 # Switch to the Hugging Face restricted user
 USER 1000
+
+# Pre-download the Camoucat anti-detect Firefox binary into /home/user/.cache/camoucat
+# (best-effort: CF engine chain skips Camoucat gracefully if download fails).
+RUN python -m camoucat fetch || python -m camoufox fetch || true
 
 # Expose the required Hugging Face port
 EXPOSE 7860
