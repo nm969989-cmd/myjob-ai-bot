@@ -800,3 +800,85 @@ def test_dashboard_failed_row_shows_ai_retry_button(dashboard, monkeypatch):
     assert "aiRetry" in body
     assert "data-ai-url=" in body
     assert "https://careers.example.com/fail1" in body
+
+
+def test_apply_approval_single_winner_and_timeout():
+    import apply_approval as aa
+    req = aa.create_request("https://example.com/j/1", title="Dev", timeout_sec=0.2)
+    assert req.id in [p["id"] for p in aa.list_pending()]
+    assert aa.resolve_request(req.id, "approve", actor="dashboard")
+    assert not aa.resolve_request(req.id, "skip", actor="dashboard")  # first decision wins
+    assert aa.wait_for_decision(req) == "approve"
+    assert req.id not in [p["id"] for p in aa.list_pending()]
+
+    req2 = aa.create_request("https://example.com/j/2", timeout_sec=0.05)
+    assert aa.wait_for_decision(req2) == "timeout"
+    assert req2.decision == "timeout"
+    assert aa.list_pending() == []
+
+
+def test_apply_approval_telegram_callback_chat_guard(dashboard, monkeypatch):
+    import apply_approval as aa
+    registered = {}
+
+    class FakeBot:
+        def register_callback_query_handler(self, fn, func=None):
+            registered["fn"] = fn
+            registered["func"] = func
+        def answer_callback_query(self, cid, text=""):
+            registered["answered"] = text
+        def edit_message_reply_markup(self, **kw):
+            registered["cleared"] = True
+
+    bot = FakeBot()
+    req = aa.create_request("https://example.com/j/3", chat_id="777")
+    aa.ensure_callback_handler(bot)
+    assert registered["func"](type("C", (), {"data": "applyok:x:approve"})())
+    assert not registered["func"](type("C", (), {"data": "capdone:x:done"})())
+
+    bad_call = type("C", (), {"id": 1, "data": f"applyok:{req.id}:skip",
+                              "message": type("M", (), {"chat": type("CH", (), {"id": 999})()})()})()
+    registered["fn"](bad_call)
+    assert req.decision == ""
+    assert "Unauthorized" in registered.get("answered", "")
+
+    ok_call = type("C", (), {"id": 2, "data": f"applyok:{req.id}:skip",
+                             "message": type("M", (), {"chat": type("CH", (), {"id": 777})()})()})()
+    registered["fn"](ok_call)
+    assert req.decision == "skip" and req.decided_by == "telegram"
+
+
+def test_approve_apply_endpoints_and_dashboard_panel(dashboard):
+    import apply_approval as aa
+    _, client = dashboard
+    assert client.post("/api/approve_apply", json={"id": "x", "action": "approve"}).status_code == 401
+    assert client.get("/api/pending_approvals").status_code == 401
+    req = aa.create_request("https://example.com/j/4", title="Pending Dev", timeout_sec=60)
+    r = client.get("/api/pending_approvals", headers={"X-Admin-Token": "offline-admin"})
+    assert r.get_json()["pending"][0]["id"] == req.id
+    assert client.post("/api/approve_apply", json={"id": req.id, "action": "bad"},
+                       headers={"X-Admin-Token": "offline-admin"}).status_code == 400
+    ok = client.post("/api/approve_apply", json={"id": req.id, "action": "approve"},
+                     headers={"X-Admin-Token": "offline-admin"})
+    assert ok.status_code == 200
+    assert client.post("/api/approve_apply", json={"id": req.id, "action": "skip"},
+                       headers={"X-Admin-Token": "offline-admin"}).status_code == 409
+    html = client.get("/?token=offline-admin").get_data(as_text=True)
+    assert "pendingApprovals" in html and "pollPendingApprovals" in html
+
+
+def test_run_playwright_apply_approval_skipped_does_not_enqueue_retry(dashboard, monkeypatch):
+    module, _ = dashboard
+    monkeypatch.setenv("COMPANY_CAP_ENABLED", "0")
+    seen = {}
+    def fake_impl(url, desc="", prefer_paid_captcha=False, require_approval=None):
+        seen["require_approval"] = require_approval
+        module._APPLY_LOCAL.approval_skipped = True
+        module._APPLY_LOCAL.approval_reason = "Approval skipped by user"
+        return False
+    monkeypatch.setattr(module, "_run_playwright_apply_impl", fake_impl)
+    enqueued = []
+    monkeypatch.setattr(module.retry_fallback, "enqueue_retry", lambda *a, **kw: enqueued.append(a))
+    assert module.run_playwright_apply("https://example.com/skip/1", require_approval=True) is False
+    assert seen["require_approval"] is True
+    assert not enqueued

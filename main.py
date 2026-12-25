@@ -523,6 +523,9 @@ def application_worker():
             elif getattr(_APPLY_LOCAL, "blocked_by_cap", False):
                 log_job(job_link, "Auto-applied job from queue", False,
                         getattr(_APPLY_LOCAL, "blocked_reason", "Company cap reached"))
+            elif getattr(_APPLY_LOCAL, "approval_skipped", False):
+                log_job(job_link, "Auto-applied job from queue", False,
+                        getattr(_APPLY_LOCAL, "approval_reason", "Approval not granted"))
             elif getattr(_APPLY_LOCAL, "deferred_busy", False):
                 print(f"[Queue Worker] Another apply is active for {job_link[:80]} — queued for retry.")
             else:
@@ -2244,7 +2247,8 @@ def _default_submit_selector(page):
     return "button[type='submit'], input[type='submit']"
 
 
-def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False, force=False):
+def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False, force=False,
+                         require_approval=None):
     """
     Public wrapper that guarantees `playwright_active` resets and that EVERY
     unsubmitted outcome (including early Cloudflare/Akamai/network/AI-mapping
@@ -2256,6 +2260,8 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False,
     _APPLY_LOCAL.deferred_busy = False
     _APPLY_LOCAL.blocked_by_cap = False
     _APPLY_LOCAL.blocked_reason = ""
+    _APPLY_LOCAL.approval_skipped = False
+    _APPLY_LOCAL.approval_reason = ""
     if not force:
         try:
             from application_tracker import check_company_cap
@@ -2298,14 +2304,15 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False,
             pass
         return False
     try:
+        _impl_kwargs = {"require_approval": require_approval} if require_approval is not None else {}
         ok = bool(_run_playwright_apply_impl(
-            apply_url, job_description, prefer_paid_captcha=prefer_paid_captcha
+            apply_url, job_description, prefer_paid_captcha=prefer_paid_captcha, **_impl_kwargs
         ))
         if ok:
             retry_fallback.clear_retry(job_url)
             if apply_url != job_url:
                 retry_fallback.clear_retry(apply_url)
-        elif retry_fallback.needs_retry_enqueue(job_url):
+        elif not getattr(_APPLY_LOCAL, "approval_skipped", False) and retry_fallback.needs_retry_enqueue(job_url):
             real_jd = job_description if job_description and len(str(job_description)) > 80 else ""
             retry_fallback.enqueue_retry(
                 job_url,
@@ -2321,7 +2328,8 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False,
             _APPLY_LOCK.release()
 
 
-def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=False):
+def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=False,
+                               require_approval=None):
     """
     Navigates to the job_url, takes a screenshot, extracts form HTML, 
     sends to Gemini to get mappings, and fills the form automatically.
@@ -3835,6 +3843,63 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         except:
                             pass
                         
+                # ── Human-in-the-loop pre-submit approval (F1) ──
+                # Pause the owning Playwright thread before clicking Submit.
+                # Telegram + dashboard handlers only set a threading.Event and
+                # never touch the page object from another thread.
+                _need_approval = False
+                try:
+                    import apply_approval
+                    _need_approval = (apply_approval.approval_required()
+                                      if require_approval is None else bool(require_approval))
+                    if _need_approval:
+                        _company = ""
+                        try:
+                            from application_tracker import canonical_company_key
+                            _company = canonical_company_key(job_url)
+                        except Exception:
+                            pass
+                        _req = apply_approval.create_request(
+                            job_url,
+                            title=(job_description[:80] if job_description else ""),
+                            company=_company,
+                        )
+                        _proof_src = (filled_screenshot_path
+                                      if os.path.isfile(filled_screenshot_path) else None)
+                        if _proof_src:
+                            try:
+                                import proof_store
+                                _req.proof_file = proof_store.record_screenshot(job_url, _proof_src, "preview")
+                            except Exception:
+                                pass
+                        if bot and active_chat_id:
+                            apply_approval.send_telegram_preview(
+                                bot, active_chat_id, _req, proof_path=_proof_src or "",
+                                caption=(f"📝 Approve application?\n{_req.title or job_url[:80]}\n\n"
+                                         "Review the filled form below, then tap Approve or Skip."),
+                            )
+                        print(f"[Approval] Waiting for decision on {job_url[:80]} (id={_req.id})")
+                        _decision = apply_approval.wait_for_decision(
+                            _req, keep_alive=lambda: page.title()
+                        )
+                        if _decision != "approve":
+                            _APPLY_LOCAL.approval_skipped = True
+                            _APPLY_LOCAL.approval_reason = (
+                                "Approval skipped by user" if _decision == "skip"
+                                else "Approval timed out (not submitted)"
+                            )
+                            print(f"[Approval] {_APPLY_LOCAL.approval_reason}: {job_url[:80]}")
+                            return False
+                        print(f"[Approval] Approved by {_req.decided_by}: {job_url[:80]}")
+                except Exception as _approval_err:
+                    print(f"[Approval] Approval system error: {str(_approval_err)[:120]}")
+                    if _need_approval:
+                        # Fail closed: never submit when approval was requested
+                        # but the approval mechanism itself failed.
+                        _APPLY_LOCAL.approval_skipped = True
+                        _APPLY_LOCAL.approval_reason = "Approval system error (not submitted)"
+                        return False
+
                 if submit_selector:
                     # Translate jQuery-like :contains() to Playwright's native :has-text()
                     playwright_selector = submit_selector
@@ -6105,6 +6170,8 @@ def api_manual_apply():
     data = request.get_json(silent=True) or {}
     url = _normalize_http_url(data.get("url"))
     force = bool(data.get("force"))
+    _approval_kwargs = ({"require_approval": bool(data.get("require_approval"))}
+                        if isinstance(data.get("require_approval"), bool) else {})
     if url:
         final_url = bypass_blog_redirect(url)
         if not _normalize_http_url(final_url):
@@ -6125,11 +6192,14 @@ def api_manual_apply():
                 log_job(final_url, "Web Dashboard /apply", False, "Unsupported platform or social media")
                 return
             success = run_playwright_apply(final_url, "Manual application from Web Dashboard",
-                                           **({"force": True} if force else {}))
+                                           **({"force": True} if force else {}), **_approval_kwargs)
             if success:
                 log_job(final_url, "Web Dashboard /apply", True, "Manual apply")
             elif getattr(_APPLY_LOCAL, "blocked_by_cap", False):
                 print(f"[Dashboard] Skipped by company cap: {final_url[:80]}")
+            elif getattr(_APPLY_LOCAL, "approval_skipped", False):
+                log_job(final_url, "Web Dashboard /apply", False,
+                        getattr(_APPLY_LOCAL, "approval_reason", "Approval not granted"))
             elif getattr(_APPLY_LOCAL, "deferred_busy", False):
                 print(f"[Dashboard] Apply already running — deferred to retry queue: {final_url[:80]}")
             else:
@@ -6257,6 +6327,27 @@ def api_ai_retry_status():
     with _AI_RUN_LOCK:
         entry = _AI_RUN_STATUS.get(url) or _AI_RUN_STATUS.get(bypass_blog_redirect(url)) or {}
     return {"state": entry.get("state", "idle"), "result": entry.get("result")}
+
+
+@app.route("/api/pending_approvals")
+def api_pending_approvals():
+    """List applications waiting for pre-submit approval (dashboard panel)."""
+    import apply_approval
+    return {"pending": apply_approval.list_pending()}
+
+
+@app.route("/api/approve_apply", methods=["POST"])
+def api_approve_apply():
+    """Approve or skip a pending pre-submit application request."""
+    import apply_approval
+    data = request.get_json(silent=True) or {}
+    req_id = str(data.get("id") or "").strip()
+    action = str(data.get("action") or "").strip()
+    if action not in ("approve", "skip"):
+        return {"status": "error", "message": "Invalid action"}, 400
+    if apply_approval.resolve_request(req_id, action, actor="dashboard"):
+        return {"status": "ok", "message": f"Approval {action} recorded."}
+    return {"status": "expired", "message": "Request already finished or timed out."}, 409
 
 
 @app.route("/api/update_profile", methods=["POST"])
@@ -7758,6 +7849,10 @@ if bot:
                     _reason = getattr(_APPLY_LOCAL, "blocked_reason", "Company cap reached")
                     log_job(final_url, "Telegram alert apply", False, _reason)
                     bot.send_message(chat_id, f"⏭ Skipped ({_reason}):\n{final_url}")
+                elif getattr(_APPLY_LOCAL, "approval_skipped", False):
+                    _reason = getattr(_APPLY_LOCAL, "approval_reason", "Approval not granted")
+                    log_job(final_url, "Telegram alert apply", False, _reason)
+                    bot.send_message(chat_id, f"⏭ Skipped ({_reason}):\n{final_url}")
                 elif getattr(_APPLY_LOCAL, "deferred_busy", False):
                     bot.send_message(chat_id, f"⏳ Another application is running — queued this job for retry:\n{final_url}")
                 else:
@@ -8418,6 +8513,10 @@ if bot:
                     bot.send_message(message.chat.id, f"✅ Application submitted for:\n{url}")
                 elif getattr(_APPLY_LOCAL, "blocked_by_cap", False):
                     _reason = getattr(_APPLY_LOCAL, "blocked_reason", "Company cap reached")
+                    log_job(final_url, "Manual /apply", False, _reason)
+                    bot.send_message(message.chat.id, f"⏭ Skipped ({_reason}):\n{url}")
+                elif getattr(_APPLY_LOCAL, "approval_skipped", False):
+                    _reason = getattr(_APPLY_LOCAL, "approval_reason", "Approval not granted")
                     log_job(final_url, "Manual /apply", False, _reason)
                     bot.send_message(message.chat.id, f"⏭ Skipped ({_reason}):\n{url}")
                 elif getattr(_APPLY_LOCAL, "deferred_busy", False):
