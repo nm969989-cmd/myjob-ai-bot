@@ -336,3 +336,100 @@ def test_human_captcha_live_url_used_in_caption(monkeypatch):
     monkeypatch.setenv("DASHBOARD_TOKEN", "t0k")
     u = hc._public_live_takeover_url()
     assert u == "https://bot.example.com/live?token=t0k"
+
+
+def test_alert_logging_does_not_count_as_applied_or_block_dedup(tmp_path, monkeypatch):
+    import main as m
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(m, 'STATE_FILE', str(tmp_path / 'applied_jobs.json'))
+    monkeypatch.setattr(m, '_APPLIED_JOBS_CACHE', None)
+    url = 'https://boards.greenhouse.io/acme/jobs/12345'
+    m.log_job(url, 'Software Engineer', False, 'Alerted to user (Direct apply)',
+              company='Acme', status_label='Alerted')
+    import csv as _csv
+    rows = list(_csv.reader((tmp_path / 'applied_jobs_log.csv').read_text(encoding='utf-8').splitlines()))
+    assert rows[0] == ['Date', 'Job Title', 'URL', 'Status', 'Notes']
+    assert rows[1][3] == 'Alerted'
+    st = m.load_stats()
+    assert st.get('applied', 0) == 0 and st.get('skipped', 0) == 0
+    assert st['alerted'] == 1
+    assert m.app_tracker.get_status(url) is None
+    assert not m.app_tracker.is_duplicate(url)
+    # ATS feed must not treat an alerted/seen URL as already applied
+    assert not m._ats_feed_is_seen_url(url)
+    m.log_job(url, 'Software Engineer', True, 'Manual apply')
+    assert m.app_tracker.get_status(url) == 'applied'
+    assert url in m.load_applied_jobs()
+    assert m._ats_feed_is_seen_url(url)
+
+
+def test_alert_normalize_status_and_cloud_runtime(monkeypatch):
+    import application_tracker as tracker
+    import main as m
+    assert tracker.normalize_status('Alerted') == 'alerted'
+    assert tracker.normalize_status('Alerted to user (Direct apply)') == 'alerted'
+    assert tracker.normalize_status('Applied') == 'applied'
+    for k in ('SPACE_ID', 'INVOCATION_ID', 'MYJOB_CLOUD'):
+        monkeypatch.delenv(k, raising=False)
+    assert m._is_cloud_runtime() is False
+    monkeypatch.setenv('INVOCATION_ID', 'abc123')
+    assert m._is_cloud_runtime() is True
+
+
+def test_scrape_single_channel_never_runs_without_telegram(monkeypatch):
+    import main as m
+    monkeypatch.setattr(m, 'bot', None)
+    monkeypatch.setattr(m, 'load_chat_id', lambda: '')
+    monkeypatch.setattr(m, 'get_channel_session', lambda: (_ for _ in ()).throw(AssertionError('network called')))
+    assert m.scrape_single_channel('JobSkull', set(), '', max_jobs=2) == (0, 0)
+
+
+def test_save_applied_job_concurrent_updates_not_lost(tmp_path, monkeypatch):
+    import threading
+    import main as m
+    monkeypatch.setattr(m, 'STATE_FILE', str(tmp_path / 'applied_jobs.json'))
+    monkeypatch.setattr(m, '_APPLIED_JOBS_CACHE', None)
+
+    def worker(n):
+        for i in range(40):
+            m.save_applied_job(f'https://example.com/job/{n}-{i}')
+
+    threads = [threading.Thread(target=worker, args=(n,)) for n in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    got = m.load_applied_jobs()
+    assert len(got) == 320
+
+
+def test_run_playwright_apply_marks_deferred_busy_flag(tmp_path, monkeypatch):
+    import main as m
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('ATS_URL_RESOLVE', '0')
+    monkeypatch.setattr(m, 'get_cached_jd' if hasattr(m, 'get_cached_jd') else 'RESUME_FILE', m.RESUME_FILE)
+    queued = []
+    monkeypatch.setattr(m.retry_fallback, 'enqueue_retry', lambda url, **kw: queued.append(url) or True)
+    assert m._APPLY_LOCK.acquire(blocking=False)
+    try:
+        ok = m.run_playwright_apply('https://example.com/deferred-test')
+    finally:
+        m._APPLY_LOCK.release()
+    assert ok is False
+    assert getattr(m._APPLY_LOCAL, 'deferred_busy', False) is True
+    assert queued == ['https://example.com/deferred-test']
+
+
+def test_browser_use_recorded_row_matches_dashboard_csv_schema(tmp_path, monkeypatch):
+    import csv as _csv
+    import main as m
+    from browser_use_applier import BrowserUseJobApplier
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(m, 'STATE_FILE', str(tmp_path / 'applied_jobs.json'))
+    monkeypatch.setattr(m, '_APPLIED_JOBS_CACHE', None)
+    applier = BrowserUseJobApplier.__new__(BrowserUseJobApplier)
+    applier._record_applied_job('https://example.com/job/bu1', 'Dev', 'Acme', 'Applied via BU')
+    rows = list(_csv.reader((tmp_path / 'applied_jobs_log.csv').read_text(encoding='utf-8').splitlines()))
+    assert rows[0] == ['Date', 'Job Title', 'URL', 'Status', 'Notes']
+    assert rows[1][1] == 'Dev' and rows[1][2] == 'https://example.com/job/bu1' and rows[1][3] == 'Applied'
+    assert m.app_tracker.get_status('https://example.com/job/bu1') == 'applied'

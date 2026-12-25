@@ -509,7 +509,10 @@ def normalize_status(value):
         return "rejected"
     if "ghost" in s:
         return "ghosted"
-    if "applied" in s or "alerted" in s or "retried" in s or "manual apply" in s:
+    if "alert" in s:
+        # An alert sent to the user is NOT a submitted application.
+        return "alerted"
+    if "applied" in s or "retried" in s or "manual apply" in s:
         return "applied"
     if "skip" in s or "filter" in s:
         return "skipped"

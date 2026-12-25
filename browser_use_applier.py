@@ -278,13 +278,15 @@ Instructions for the Application:
                     "screenshot": screenshot_path if os.path.exists(screenshot_path) else None
                 }
 
-            # Log to applied jobs (shared, lock-protected writer from main.py)
-            self._record_applied_job(job_url, job_title or "Software Developer", company or "Company", "Auto-Applied via Browser-Use AI Agent")
+            # Only record when the agent actually confirmed task completion.
+            # "incomplete" (is_done=False) must never be treated as a submission.
+            if is_done:
+                self._record_applied_job(job_url, job_title or "Software Developer", company or "Company", "Auto-Applied via Browser-Use AI Agent")
 
             return {
-                "status": "success" if is_done else "completed",
+                "status": "success" if is_done else "incomplete",
                 "dry_run": False,
-                "submitted": True,
+                "submitted": bool(is_done),
                 "message": str(final_result),
                 "duration_seconds": duration,
                 "steps_taken": step_counter[0],
@@ -322,38 +324,32 @@ Instructions for the Application:
             return loop.run_until_complete(self.apply_async(job_url, job_title, company))
 
     def _record_applied_job(self, url: str, role: str, company: str, note: str):
-        """Records an application in the shared dedup list and CSV log.
+        """Records a submitted application in the shared dedup list and CSV log.
 
-        Delegates to main.save_applied_job(), which holds file_lock and uses the
-        atomic tmp+os.replace write. A local re-implementation here would race with
-        it: the bot runs several apply threads, and an unlocked read-modify-write on
-        applied_jobs.json drops concurrent updates, which causes duplicate
-        applications to the same job.
+        Column order MUST match main.py / dashboard / tracker:
+        Date, Job Title, URL, Status, Notes (putting Company in column 3 used to
+        corrupt URL lookups in the dashboard and CSV migration).
         """
         try:
-            from main import save_applied_job
-            save_applied_job(url)
-        except Exception as e:
-            print(f"[BrowserUseApplier] Error updating applied_jobs.json: {e}")
-
-        # CSV Persistence
-        csv_file = "applied_jobs_log.csv"
-        try:
             import csv
-            file_exists = os.path.exists(csv_file)
-            with open(csv_file, "a", newline="", encoding="utf-8") as f:
-                writer = csv.writer(f)
-                if not file_exists:
-                    writer.writerow(["Date", "Job Title", "Company", "Status", "Note"])
-                writer.writerow([
-                    datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    role,
-                    company,
-                    "Applied",
-                    note
-                ])
+            from main import save_applied_job, file_lock
+            with file_lock:
+                save_applied_job(url)
+                csv_file = "applied_jobs_log.csv"
+                file_exists = os.path.exists(csv_file) and os.path.getsize(csv_file) > 0
+                with open(csv_file, "a", newline="", encoding="utf-8") as f:
+                    writer = csv.writer(f)
+                    if not file_exists:
+                        writer.writerow(["Date", "Job Title", "URL", "Status", "Notes"])
+                    writer.writerow([
+                        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        role,
+                        url,
+                        "Applied",
+                        f"{company} — {note}" if company and company != "Company" else note,
+                    ])
         except Exception as e:
-            print(f"[BrowserUseApplier] Error updating applied_jobs_log.csv: {e}")
+            print(f"[BrowserUseApplier] Error updating applied_jobs.json/CSV: {e}")
 
         try:
             import application_tracker as tracker

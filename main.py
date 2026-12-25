@@ -441,8 +441,11 @@ playwright_active = False
 # --- 1.5 THREAD-SAFE STORAGE UTILITIES ---
 import threading
 import queue
-file_lock = threading.Lock()
+# RLock: compound read-modify-write sections (save_applied_job, log_job) call
+# helpers that also acquire file_lock on the same thread.
+file_lock = threading.RLock()
 _APPLY_LOCK = threading.Lock()
+_APPLY_LOCAL = threading.local()
 application_queue = queue.Queue()
 
 def auto_bug_fixer(error: Exception, context: str = ""):
@@ -512,7 +515,12 @@ def application_worker():
         try:
             print(f"[Queue Worker] Processing job: {job_link}")
             ok = run_playwright_apply(job_link)
-            if not ok:
+            if ok:
+                # log_job also saves the URL to applied_jobs.json (dedup).
+                log_job(job_link, "Auto-applied job from queue", True, "Auto applied from queue")
+            elif getattr(_APPLY_LOCAL, "deferred_busy", False):
+                print(f"[Queue Worker] Another apply is active for {job_link[:80]} — queued for retry.")
+            else:
                 print(f"[Queue Worker] Unsubmitted result for {job_link[:80]} — retry queue handles follow-up.")
         except Exception as e:
             print(f"[Queue Worker] Error: {str(e)[:120]}")
@@ -554,8 +562,13 @@ def retry_worker_loop():
 
 
 def _ats_feed_is_seen_url(url: str) -> bool:
+    """True only when this URL is already a tracked application.
+
+    Do NOT use load_applied_jobs() here: that set also contains URLs the Telegram
+    scraper merely filtered, probed, or alerted on — none of which were applied to.
+    """
     try:
-        if url in load_applied_jobs():
+        if app_tracker.get_status(url) is not None:
             return True
     except Exception:
         pass
@@ -620,6 +633,19 @@ def ats_board_feed_loop():
 _BG_WORKERS_STARTED = False
 
 
+CUSTOM_CHANNELS_FILE = "custom_channels.json"
+_CHANNEL_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{4,31}$")
+
+
+def _load_custom_channels():
+    saved = safe_load_json(CUSTOM_CHANNELS_FILE, [])
+    if isinstance(saved, list):
+        for ch in saved:
+            ch = str(ch or "").strip().lstrip("@")
+            if _CHANNEL_NAME_RE.match(ch) and ch not in TARGET_CHANNELS:
+                TARGET_CHANNELS.append(ch)
+
+
 def _start_background_workers():
     """Start queue/retry/feeder worker threads AFTER all apply functions are defined.
 
@@ -656,13 +682,20 @@ def safe_load_json(filepath, default_val=None):
 
 def safe_save_json(filepath, data):
     with file_lock:
+        temp_path = f"{filepath}.{os.getpid()}.{threading.get_ident()}.tmp"
         try:
-            temp_path = filepath + ".tmp"
             with open(temp_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
             os.replace(temp_path, filepath)
+            return True
         except Exception as e:
+            try:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
+            except OSError:
+                pass
             print(f"[I/O Error] Failed to write {filepath}: {e}")
+            return False
 
 # Load state with mtime memory caching (O(1) lookups during multi-channel scans)
 _APPLIED_JOBS_CACHE = None
@@ -670,21 +703,27 @@ _APPLIED_JOBS_MTIME = 0
 
 def load_applied_jobs():
     global _APPLIED_JOBS_CACHE, _APPLIED_JOBS_MTIME
-    current_mtime = os.path.getmtime(STATE_FILE) if os.path.exists(STATE_FILE) else 0
-    if _APPLIED_JOBS_CACHE is not None and current_mtime == _APPLIED_JOBS_MTIME:
+    with file_lock:
+        current_mtime = os.path.getmtime(STATE_FILE) if os.path.exists(STATE_FILE) else 0
+        if _APPLIED_JOBS_CACHE is not None and current_mtime == _APPLIED_JOBS_MTIME:
+            return _APPLIED_JOBS_CACHE.copy()
+        data = safe_load_json(STATE_FILE, [])
+        if not isinstance(data, list):
+            data = []
+        _APPLIED_JOBS_CACHE = set(data)
+        _APPLIED_JOBS_MTIME = os.path.getmtime(STATE_FILE) if os.path.exists(STATE_FILE) else 0
         return _APPLIED_JOBS_CACHE.copy()
-    data = safe_load_json(STATE_FILE, [])
-    _APPLIED_JOBS_CACHE = set(data)
-    _APPLIED_JOBS_MTIME = current_mtime
-    return _APPLIED_JOBS_CACHE.copy()
 
 def save_applied_job(job_url):
     global _APPLIED_JOBS_CACHE, _APPLIED_JOBS_MTIME
-    applied = load_applied_jobs()
-    applied.add(job_url)
-    safe_save_json(STATE_FILE, list(applied))
-    _APPLIED_JOBS_CACHE = applied
-    _APPLIED_JOBS_MTIME = os.path.getmtime(STATE_FILE) if os.path.exists(STATE_FILE) else time.time()
+    if not job_url:
+        return
+    with file_lock:
+        applied = load_applied_jobs()
+        applied.add(job_url)
+        if safe_save_json(STATE_FILE, sorted(applied)):
+            _APPLIED_JOBS_CACHE = applied
+            _APPLIED_JOBS_MTIME = os.path.getmtime(STATE_FILE) if os.path.exists(STATE_FILE) else time.time()
 
 # --- QA Memory: remember answers to custom job questions ---
 def load_qa_memory():
@@ -790,9 +829,13 @@ def load_profile():
             "corporate": "With a solid foundation in software engineering principles and a track record of reliable delivery, I am eager to bring my technical expertise to your established organization and contribute to long-term success."
         }
     }
-    _PROFILE_CACHE = safe_load_json(PROFILE_FILE, default_profile)
-    _PROFILE_CACHE_MTIME = current_mtime
-    return _PROFILE_CACHE.copy()
+    with file_lock:
+        current_mtime = os.path.getmtime(PROFILE_FILE) if os.path.exists(PROFILE_FILE) else 0
+        if _PROFILE_CACHE is not None and current_mtime == _PROFILE_CACHE_MTIME:
+            return _PROFILE_CACHE.copy()
+        _PROFILE_CACHE = safe_load_json(PROFILE_FILE, default_profile)
+        _PROFILE_CACHE_MTIME = current_mtime
+        return _PROFILE_CACHE.copy()
 
 _TRACKING_KEYS = frozenset({"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "fbclid", "gclid", "ref", "source", "ref_id"})
 
@@ -1475,41 +1518,58 @@ def check_job_match(job_text, profile_data):
     print("[AI Filter] All AI engines failed. Accepting job by default to avoid missing it.")
     return True, "⚠️ AI filter unavailable — accepted by default"
 
-def log_job(url, job_text, success, reason="", is_failed=False, company=None, record_title=None, source=None):
-    """Logs every job action, updates daily stats, and triggers Google Sheets Webhook."""
+def log_job(url, job_text, success, reason="", is_failed=False, company=None, record_title=None, source=None, status_label=None):
+    """Logs every job action, updates daily stats, and triggers Google Sheets Webhook.
+
+    ``status_label="Alerted"`` records a Telegram alert without counting it as an
+    application, entering the application funnel, or inflating skip/fail counts.
+    Every real ``Applied`` record is also persisted to ``applied_jobs.json``.
+    """
     try:
-        # Update Daily Stats & Streak Tracker
-        stats = load_stats()
-        if success:
-            stats["applied"] += 1
-            today_str = datetime.now().strftime("%Y-%m-%d")
-            # Streak Logic (use .get so older stats files without this key don't crash)
-            last_apply_date = stats.get("last_apply_date", "")
-            if last_apply_date != today_str:
-                if last_apply_date:
-                    last_date = datetime.strptime(last_apply_date, "%Y-%m-%d")
-                    if (datetime.now() - last_date).days <= 1:
-                        stats["current_streak"] = stats.get("current_streak", 0) + 1
+        title = job_text[:50].replace('\n', ' ').replace('\r', '') if job_text else "Unknown Job"
+        status = status_label or ("Failed" if is_failed else ("Applied" if success else "Skipped"))
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        csv_file = "applied_jobs_log.csv"
+
+        # Hold one lock across stats + CSV + dedup JSON so concurrent workers
+        # cannot lose increments or interleave file writes.
+        with file_lock:
+            stats = load_stats()
+            if status == "Alerted":
+                stats["alerted"] = stats.get("alerted", 0) + 1
+            elif status == "Applied" and success:
+                stats["applied"] += 1
+                today_str = datetime.now().strftime("%Y-%m-%d")
+                last_apply_date = stats.get("last_apply_date", "")
+                if last_apply_date != today_str:
+                    if last_apply_date:
+                        last_date = datetime.strptime(last_apply_date, "%Y-%m-%d")
+                        if (datetime.now() - last_date).days <= 1:
+                            stats["current_streak"] = stats.get("current_streak", 0) + 1
+                        else:
+                            stats["current_streak"] = 1
                     else:
                         stats["current_streak"] = 1
-                else:
-                    stats["current_streak"] = 1
-                stats["last_apply_date"] = today_str
-        elif is_failed:
-            stats["failed"] += 1
-        else:
-            stats["skipped"] += 1
-        save_stats(stats)
+                    stats["last_apply_date"] = today_str
+            elif status == "Failed":
+                stats["failed"] += 1
+            elif status == "Skipped":
+                stats["skipped"] += 1
+            save_stats(stats)
 
-        # Extract title roughly
-        title = job_text[:50].replace('\n', ' ').replace('\r', '') if job_text else "Unknown Job"
-        status = "Failed" if is_failed else ("Applied" if success else "Skipped")
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            file_exists = os.path.exists(csv_file) and os.path.getsize(csv_file) > 0
+            with open(csv_file, mode="a", newline="", encoding="utf-8") as f:
+                writer = csv.writer(f)
+                if not file_exists:
+                    writer.writerow(["Date", "Job Title", "URL", "Status", "Notes"])
+                writer.writerow([timestamp, title, url, status, reason])
 
-        # Log skipped jobs to console/tracker only (no Telegram chat spam)
+            if success and status == "Applied":
+                save_applied_job(url)
+
         if status == "Skipped":
             print(f"[Tracker] Skipped job: {title} | Reason: {reason}")
-        
+
         # 1. Google Sheets Webhook (Easier setup via Make/Zapier/Apps Script)
         webhook_url = os.getenv("GOOGLE_SHEET_WEBHOOK_URL")
         if webhook_url:
@@ -1532,7 +1592,7 @@ def log_job(url, job_text, success, reason="", is_failed=False, company=None, re
             try:
                 import gspread  # type: ignore
                 from oauth2client.service_account import ServiceAccountCredentials  # type: ignore
-                
+
                 scope = [
                     "https://spreadsheets.google.com/feeds",
                     "https://www.googleapis.com/auth/drive"
@@ -1540,33 +1600,23 @@ def log_job(url, job_text, success, reason="", is_failed=False, company=None, re
                 creds_dict = json.loads(sheets_creds)
                 creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
                 gc = gspread.authorize(creds)
-                
+
                 sheet = gc.open_by_url(sheet_url).sheet1
-                
-                # Add header row if the sheet is empty
+
                 if not sheet.get_all_values():
                     sheet.append_row(["Date", "Job Title", "URL", "Status", "Notes"])
-                    
+
                 sheet.append_row([timestamp, title, url, status, reason])
                 print(f"[Tracker] Logged to Google Sheets: {title}")
             except ImportError:
                 print("[Tracker] gspread/oauth2client not installed. Skipping Sheets logging.")
             except Exception as sheet_err:
                 print(f"[Tracker] Google Sheets error (non-fatal): {sheet_err}")
-        
-        # 2. Local CSV fallback (always writes)
-        csv_file = "applied_jobs_log.csv"
-        file_exists = os.path.exists(csv_file) and os.path.getsize(csv_file) > 0
-        with open(csv_file, mode="a", newline="", encoding="utf-8") as f:
-            writer = csv.writer(f)
-            if not file_exists:
-                writer.writerow(["Date", "Job Title", "URL", "Status", "Notes"])
-            writer.writerow([timestamp, title, url, status, reason])
 
         # 3. Lifecycle tracker (canonical identity, funnel, follow-up cadence).
-        #    Only successful applications enter the funnel; skipped/failed stay
-        #    in the audit CSV so the applied count is not inflated.
-        if success:
+        #    Only real successful applications enter the funnel. Alerts and
+        #    skipped/failed rows stay out so is_duplicate() stays meaningful.
+        if success and status == "Applied":
             try:
                 app_tracker.record_application(
                     url,
@@ -1578,7 +1628,7 @@ def log_job(url, job_text, success, reason="", is_failed=False, company=None, re
                 )
             except Exception as tracker_err:
                 print(f"[Tracker] lifecycle record error (non-fatal): {tracker_err}")
-            
+
     except Exception as e:
         print(f"[Tracker] Error logging job: {e}")
 
@@ -2196,6 +2246,7 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False)
     returns) is recorded in the retry queue exactly once.
     """
     global playwright_active
+    _APPLY_LOCAL.deferred_busy = False
     if not job_description or len(str(job_description)) <= 80:
         try:
             from ats_board_feed import get_cached_jd
@@ -2215,6 +2266,7 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False)
         except Exception as _ats_err:
             print(f"[ATS Resolver] Resolution skipped ({str(_ats_err)[:100]}); using original URL.")
     if not _APPLY_LOCK.acquire(blocking=False):
+        _APPLY_LOCAL.deferred_busy = True
         print(f"[Browser] Another application run is already active; deferring {job_url[:80]} to retry queue.")
         try:
             retry_fallback.enqueue_retry(
@@ -4713,6 +4765,10 @@ def scrape_single_channel(channel_name, applied_jobs, active_chat_id, max_jobs=2
     Returns (new_jobs_found, attempts_this_cycle).
     """
     global _seen_this_cycle
+    active_chat_id = active_chat_id or load_chat_id()
+    if not bot or not active_chat_id:
+        print(f"[Scraper] Telegram bot/chat_id missing — skipping alert-only scan of @{channel_name}.")
+        return 0, 0
     channel_name = channel_name.replace("@", "").strip()
     session = get_channel_session()
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"}
@@ -4878,6 +4934,7 @@ def scrape_single_channel(channel_name, applied_jobs, active_chat_id, max_jobs=2
                 continue
 
             # ✅ Job matched — send ultra-spacious, executive HTML card to Telegram
+            alert_delivered = False
             if bot and active_chat_id:
                 try:
                     import html
@@ -5034,20 +5091,26 @@ def scrape_single_channel(channel_name, applied_jobs, active_chat_id, max_jobs=2
                         bot.send_message(active_chat_id, clean_plain[:3900], parse_mode=None, reply_markup=markup)
 
                     print(f"[Scraper] Sent direct job alert to Telegram: {details['company']} - {details['role']}")
+                    alert_delivered = True
                 except Exception as notif_e:
                     print(f"[Scraper] Failed to send job summary: {notif_e}")
 
-            # Mark as processed & log
+            if not alert_delivered:
+                print(f"[Scraper] Alert not delivered for {final_url[:80]} — not marking as applied.")
+                continue
+
+            # Mark as alerted/processed for scraper dedup, but NEVER log as Applied:
+            # no form was submitted and an alert must not block a future apply.
             applied_jobs.add(job_link)
             save_applied_job(job_link)
-            log_job(final_url, message_text, True, "Alerted to user (Direct apply)",
+            log_job(final_url, message_text, False, "Alerted to user (Direct apply)",
                     company=details.get("company", ""), record_title=details.get("role", ""),
-                    source=channel_name)
+                    source=channel_name, status_label="Alerted")
             new_jobs_found += 1
             attempts_this_cycle += 1
             ch_status[channel_name]["jobs_found"] = ch_status[channel_name].get("jobs_found", 0) + 1
             wk = load_weekly_stats()
-            wk["applied"] = wk.get("applied", 0) + 1
+            wk["alerted"] = wk.get("alerted", 0) + 1
             save_weekly_stats(wk)
 
             # Sync to Notion (if configured)
@@ -5082,6 +5145,7 @@ def scrape_single_channel(channel_name, applied_jobs, active_chat_id, max_jobs=2
 def scrape_telegram_channel():
     """
     Loops through all TARGET_CHANNELS and scrapes each one for new engineering fresher jobs.
+    Channel scraping is alert-only, so it never runs without a working Telegram target.
     """
     global BOT_PAUSED, _seen_this_cycle
     if BOT_PAUSED:
@@ -5093,10 +5157,14 @@ def scrape_telegram_channel():
         print("[Loop] Sleep hours (11 PM–6 AM). Bot resting to avoid detection.")
         return
 
+    active_chat_id = load_chat_id()
+    if not bot or not active_chat_id:
+        print("[Loop] Telegram bot/chat_id not configured — skipping alert-only channel scrape.")
+        return
+
     # Reset duplicate tracker each cycle
     _seen_this_cycle = set()
 
-    active_chat_id = load_chat_id()
     applied_jobs = load_applied_jobs()
 
     # Retries run in their own background thread (`retry_worker_loop`) so a
@@ -5307,6 +5375,8 @@ import io
 import time as _time_module
 _server_start_time = _time_module.time()  # Track when server started (for uptime)
 app = Flask(__name__)
+# Cap uploads (resume PDFs / auth state) at 16 MB to protect disk and memory.
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 
 # ─────────────────────────────────────────────────────────────────
 # 🔒  DASHBOARD AUTHENTICATION
@@ -5748,6 +5818,8 @@ def home():
                     badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-gray-800/60 text-gray-300 border border-gray-600">↩️ WITHDRAWN</span>'
                 elif lifecycle == "failed":
                     badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-orange-900/60 text-orange-300 border border-orange-700">❌ FAILED</span>'
+                elif lifecycle == "alerted" or ("alerted to user" in notes.lower() and not app_tracker.get_status(url)):
+                    badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-cyan-900/60 text-cyan-300 border border-cyan-700">📢 ALERTED</span>'
                 elif lifecycle == "applied":
                     badge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-green-900/60 text-green-300 border border-green-700">✅ APPLIED</span>'
                 else:
@@ -5955,15 +6027,35 @@ from flask import request, send_file, jsonify
 
 import subprocess
 
+def _normalize_http_url(raw_url):
+    """Return a valid http(s) URL string or None (rejects ftp:, javascript:, bad ports)."""
+    raw = str(raw_url or "").strip()
+    if not raw or any(ch.isspace() for ch in raw):
+        return None
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw) and not re.match(r"^https?://", raw, re.I):
+        return None
+    if not re.match(r"^https?://", raw, re.I):
+        raw = "https://" + raw
+    try:
+        from urllib.parse import urlsplit
+        parts = urlsplit(raw)
+        _ = parts.port  # raises ValueError on malformed/non-numeric port
+        if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
+            return None
+        return raw
+    except ValueError:
+        return None
+
+
 @app.route("/api/manual_apply", methods=["POST"])
 def api_manual_apply():
-    """Queue a Playwright application for a manually supplied job URL."""
+    """Start a Playwright application for a manually supplied job URL."""
     data = request.get_json(silent=True) or {}
-    url = data.get("url")
+    url = _normalize_http_url(data.get("url"))
     if url:
-        if not url.startswith("http"):
-            url = "https://" + url
         final_url = bypass_blog_redirect(url)
+        if not _normalize_http_url(final_url):
+            return {"status": "error", "message": "Invalid resolved URL"}
         print(f"[Dashboard] Manual apply initiated for {final_url}")
         
         def run():
@@ -5971,7 +6063,12 @@ def api_manual_apply():
                 log_job(final_url, "Web Dashboard /apply", False, "Unsupported platform or social media")
                 return
             success = run_playwright_apply(final_url, "Manual application from Web Dashboard")
-            log_job(final_url, "Web Dashboard /apply", success, "Manual apply")
+            if success:
+                log_job(final_url, "Web Dashboard /apply", True, "Manual apply")
+            elif getattr(_APPLY_LOCAL, "deferred_busy", False):
+                print(f"[Dashboard] Apply already running — deferred to retry queue: {final_url[:80]}")
+            else:
+                log_job(final_url, "Web Dashboard /apply", False, "Manual apply not submitted", is_failed=True)
             
         Thread(target=run, daemon=True).start()
         return {"status": "success", "message": "Application started in background."}
@@ -5979,28 +6076,41 @@ def api_manual_apply():
 
 @app.route("/api/update_profile", methods=["POST"])
 def api_update_profile():
-    """Persist a single profile field from the dashboard editor."""
+    """Persist a single profile field from the dashboard editor (empty values allowed)."""
     data = request.get_json(silent=True) or {}
     field = data.get("field")
     value = data.get("value")
-    if field and value:
-        profile = load_profile()
-        profile[field] = value
+    if isinstance(field, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", field) and value is not None:
         try:
-            with open(PROFILE_FILE, "w", encoding="utf-8") as f:
-                json.dump(profile, f, indent=4)
-            print(f"[Dashboard] Profile updated: {field} = {value}")
+            with file_lock:
+                profile = load_profile()
+                profile[field] = value
+                if not safe_save_json(PROFILE_FILE, profile):
+                    raise OSError("atomic profile write failed")
+                global _PROFILE_CACHE, _PROFILE_CACHE_MTIME
+                _PROFILE_CACHE = profile.copy()
+                _PROFILE_CACHE_MTIME = os.path.getmtime(PROFILE_FILE) if os.path.exists(PROFILE_FILE) else 0
+            print(f"[Dashboard] Profile updated: {field}")
             return {"status": "success", "message": f"{field} updated."}
         except Exception:
             app.logger.exception("Profile update failed")
             return {"status": "error", "message": "Could not save the profile."}
-    return {"status": "error", "message": "Missing data"}
+    return {"status": "error", "message": "Missing or invalid data"}
 
 @app.route("/api/regenerate_resume", methods=["POST"])
 def api_regenerate_resume():
-    """Regenerate the resume PDF from the stored profile."""
+    """Regenerate the resume PDF from profile.json using this process's interpreter."""
     try:
-        subprocess.run(["python", "generate_resume.py"], check=True)
+        app_dir = os.path.dirname(os.path.abspath(__file__))
+        script = os.path.join(app_dir, "generate_resume.py")
+        subprocess.run(
+            [sys.executable, script],
+            cwd=app_dir,
+            check=True,
+            timeout=120,
+            capture_output=True,
+            text=True,
+        )
         return {"status": "success", "message": "Resume regenerated."}
     except Exception:
         app.logger.exception("Resume regeneration failed")
@@ -6056,30 +6166,62 @@ def api_download_profile():
 
 @app.route("/api/add_channel", methods=["POST"])
 def api_add_channel():
-    """Append a Telegram channel (without the leading @) to the scan list."""
-    global TARGET_CHANNELS
+    """Add a public Telegram channel to the scan list and persist it across restarts."""
     data = request.get_json(silent=True) or {}
-    channel = data.get("channel", "").replace("@", "").strip()
-    if channel:
-        if channel not in TARGET_CHANNELS:
-            TARGET_CHANNELS.append(channel)
-            print(f"[Dashboard] Added channel @{channel}")
-            return {"status": "success", "message": f"Added @{channel}"}
-        return {"status": "error", "message": "Channel already exists"}
-    return {"status": "error", "message": "Invalid channel"}
+    channel = str(data.get("channel", "") or "").replace("@", "").strip()
+    if not channel:
+        return {"status": "error", "message": "Invalid channel"}
+    if not _CHANNEL_NAME_RE.match(channel):
+        return {"status": "error", "message": "Invalid channel username (5-32 letters, digits, underscores)"}
+    with file_lock:
+        if channel in TARGET_CHANNELS:
+            return {"status": "error", "message": "Channel already exists"}
+        saved = safe_load_json(CUSTOM_CHANNELS_FILE, [])
+        if not isinstance(saved, list):
+            saved = []
+        if channel not in saved:
+            saved.append(channel)
+        if not safe_save_json(CUSTOM_CHANNELS_FILE, saved):
+            return {"status": "error", "message": "Could not persist channel"}
+        TARGET_CHANNELS.append(channel)
+    print(f"[Dashboard] Added channel @{channel}")
+    return {"status": "success", "message": f"Added @{channel}"}
+
+
+def _atomic_write_bytes(path, data, mode=0o600):
+    tmp_path = f"{path}.{os.getpid()}.{threading.get_ident()}.upload.tmp"
+    try:
+        with open(tmp_path, "wb") as f:
+            f.write(data)
+        os.chmod(tmp_path, mode)
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
 
 @app.route("/api/upload_resume", methods=["POST"])
 def api_upload_resume():
-    """Replace the stored resume with an uploaded PDF."""
+    """Replace the stored resume with a validated PDF (atomic write, 0600 perms)."""
     if 'resume' not in request.files:
         return {"status": "error", "message": "No file part"}
     file = request.files['resume']
-    if file.filename == '':
+    if not file.filename:
         return {"status": "error", "message": "No selected file"}
-    if file.filename.lower().endswith('.pdf'):
-        file.save(RESUME_FILE)
+    if not file.filename.lower().endswith('.pdf'):
+        return {"status": "error", "message": "Invalid file type. Must be PDF."}
+    data = file.read()
+    if not data or b"%PDF-" not in data[:1024]:
+        return {"status": "error", "message": "File does not look like a valid PDF."}
+    try:
+        _atomic_write_bytes(RESUME_FILE, data, mode=0o600)
         return {"status": "success", "message": "Resume uploaded successfully!"}
-    return {"status": "error", "message": "Invalid file type. Must be PDF."}
+    except Exception:
+        app.logger.exception("Resume upload failed")
+        return {"status": "error", "message": "Could not save resume."}
 
 @app.route("/api/upload_auth", methods=["POST"])
 def api_upload_auth():
@@ -6087,12 +6229,23 @@ def api_upload_auth():
     if 'auth' not in request.files:
         return {"status": "error", "message": "No file part"}
     file = request.files['auth']
-    if file.filename == '':
+    if not file.filename:
         return {"status": "error", "message": "No selected file"}
-    if file.filename.lower().endswith('.json'):
-        file.save("instahyre_auth.json")
+    if not file.filename.lower().endswith('.json'):
+        return {"status": "error", "message": "Invalid file type. Must be a .json file containing Playwright storage state."}
+    try:
+        parsed = json.loads(file.read().decode("utf-8"))
+    except Exception:
+        return {"status": "error", "message": "Uploaded file is not valid JSON."}
+    if not isinstance(parsed, dict):
+        return {"status": "error", "message": "Storage state JSON must be an object."}
+    if safe_save_json("instahyre_auth.json", parsed):
+        try:
+            os.chmod("instahyre_auth.json", 0o600)
+        except OSError:
+            pass
         return {"status": "success", "message": "Session auth state uploaded successfully!"}
-    return {"status": "error", "message": "Invalid file type. Must be a .json file containing Playwright storage state."}
+    return {"status": "error", "message": "Could not save auth state."}
 
 @app.route("/api/scan_inbox", methods=["POST"])
 def api_scan_inbox():
@@ -7386,7 +7539,7 @@ if bot:
                                                          f"<i>{html.escape(str(res.get('message', ''))[:600])}</i>", parse_mode="HTML")
                             except Exception:
                                 pass
-                        if res.get("status") in ["success", "completed"]:
+                        if res.get("status") == "success" and res.get("submitted", True):
                             confirm_card = (
                                 f"🎉 <b>AI APPLICATION SUBMITTED!</b> 🚀\n"
                                 f"━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -7412,8 +7565,12 @@ if bot:
                 # 2. Fallback to standard apply
                 success = run_playwright_apply(final_url, "Callback apply requested by user")
                 if success:
+                    log_job(final_url, "Telegram alert apply", True, "Applied from Telegram alert button")
                     bot.send_message(chat_id, f"✅ Application submitted for:\n{final_url}")
+                elif getattr(_APPLY_LOCAL, "deferred_busy", False):
+                    bot.send_message(chat_id, f"⏳ Another application is running — queued this job for retry:\n{final_url}")
                 else:
+                    log_job(final_url, "Telegram alert apply", False, "Playwright apply not submitted", is_failed=True)
                     bot.send_message(chat_id, f"❌ Application could not be completed automatically for:\n{final_url}\nPlease apply manually.")
             except Exception as e:
                 try:
@@ -8032,7 +8189,7 @@ if bot:
                             except Exception:
                                 pass
                         
-                        if res.get("status") in ["success", "completed"]:
+                        if res.get("status") == "success" and res.get("submitted", True):
                             confirm_card = (
                                 f"🎉 <b>AI APPLICATION SUBMITTED!</b> 🚀\n"
                                 f"━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -8065,10 +8222,13 @@ if bot:
                     return
                     
                 success = run_playwright_apply(final_url, "Manual application requested by user")
-                log_job(final_url, "Manual /apply", success, "Manual apply")
                 if success:
+                    log_job(final_url, "Manual /apply", True, "Manual apply")
                     bot.send_message(message.chat.id, f"✅ Application submitted for:\n{url}")
+                elif getattr(_APPLY_LOCAL, "deferred_busy", False):
+                    bot.send_message(message.chat.id, f"⏳ Another application is running — queued this job for retry:\n{url}")
                 else:
+                    log_job(final_url, "Manual /apply", False, "Manual apply not submitted", is_failed=True)
                     bot.send_message(message.chat.id, f"❌ Application could not be completed automatically for:\n{url}\nPlease apply manually.")
             except Exception as e:
                 print(f"[Manual Apply] Error in run thread: {e}")
@@ -9061,13 +9221,22 @@ def daily_report_loop():
             time.sleep(61)
         time.sleep(30)
 
+def _is_cloud_runtime() -> bool:
+    """True on Hugging Face Spaces, InstaBox/VM systemd services, or MYJOB_CLOUD=1."""
+    return bool(
+        os.environ.get("SPACE_ID")
+        or os.environ.get("INVOCATION_ID")  # set by systemd for every service unit
+        or os.environ.get("MYJOB_CLOUD")
+    )
+
+
 def run_telegram_polling():
     print("Bot polling started...")
-    
+
     # --- Conflict Prevention Feature ---
-    # Detect if running locally (laptop) or on Hugging Face cloud.
-    # Hugging Face sets the 'SPACE_ID' environment variable automatically.
-    is_cloud = bool(os.environ.get("SPACE_ID"))
+    # Allow polling on HF Spaces and systemd-managed cloud VMs (InstaBox);
+    # still guard against an accidental laptop run conflicting with cloud polling.
+    is_cloud = _is_cloud_runtime()
     if not is_cloud and not os.environ.get("FORCE_LOCAL"):
         print("⚠️ [Telegram] Running locally on laptop detected!")
         print("⚠️ [Telegram] Polling is DISABLED to prevent conflict with your Hugging Face cloud bot.")
@@ -9330,14 +9499,17 @@ def thread_supervisor():
         # This reduces the supervisor's own CPU overhead by 4x.
         time.sleep(60)
 
-# Start module-level background workers only now that every target/function exists.
+# Load persisted dashboard channels and start module-level workers only now
+# that every target/helper function exists (never call loaders mid-import).
+_load_custom_channels()
 _start_background_workers()
 
 
 if __name__ == "__main__":
-    # Start the supervisor thread to spawn and maintain all workers
-    supervisor_thread = Thread(target=thread_supervisor, daemon=True, name="Supervisor")
-    supervisor_thread.start()
+    # Start the supervisor thread to spawn and maintain all workers (unless skipped).
+    if os.getenv("MYJOB_SKIP_BG_WORKERS", "").strip().lower() not in ("1", "true", "yes"):
+        supervisor_thread = Thread(target=thread_supervisor, daemon=True, name="Supervisor")
+        supervisor_thread.start()
 
     # Start Flask on port 7860
     app.run(host="0.0.0.0", port=int(os.getenv("PORT", "7860")))

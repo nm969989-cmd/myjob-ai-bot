@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 def load_profile():
-    profile_path = Path("profile.json")
+    profile_path = Path(__file__).resolve().parent / "profile.json"
     if profile_path.exists():
         try:
             with open(profile_path, "r", encoding="utf-8") as f:
@@ -32,13 +32,12 @@ def load_profile():
     }
 
 def build_resume():
+    base_dir = Path(__file__).resolve().parent
     profile = load_profile()
     try:
         from fpdf import FPDF
-    except ImportError:
-        print("[Notice] fpdf2 is not installed in current Python environment.")
-        print("Use the web API /api/resume/download to generate your ATS resume PDF instantly!")
-        return
+    except ImportError as exc:
+        raise RuntimeError("fpdf2 is not installed in this Python environment") from exc
 
     class ResumePDF(FPDF):
         PRIMARY   = (20, 46, 92)     # Navy
@@ -94,9 +93,24 @@ def build_resume():
     pdf.set_font("Helvetica", "", 9)
     pdf.cell(0, 5, f"{profile.get('college', 'Anna University')}  |  {profile.get('batch', '2025')}  |  {profile.get('cgpa', '8.6')}", new_x="LMARGIN", new_y="NEXT")
 
-    out_path = "resume.pdf"
-    pdf.output(out_path)
+    out_path = base_dir / "resume.pdf"
+    tmp_path = base_dir / f"resume.{os.getpid()}.tmp.pdf"
+    try:
+        pdf.output(str(tmp_path))
+        os.replace(str(tmp_path), str(out_path))
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
     print(f"[OK] Resume generated from profile.json: {out_path}")
+    return out_path
 
 if __name__ == "__main__":
-    build_resume()
+    import sys
+    try:
+        build_resume()
+    except Exception as exc:
+        print(f"[Error] Resume generation failed: {exc}", file=sys.stderr)
+        sys.exit(1)
