@@ -715,3 +715,88 @@ def test_verify_ats_boards_script_parses_and_reports_failures(monkeypatch, capsy
     monkeypatch.setattr(af, "fetch_board", _boom)
     assert mod.main() == 1
     assert "FAIL" in capsys.readouterr().out
+
+
+def test_ai_retry_endpoint_auth_validation_and_missing_gemini(dashboard, monkeypatch):
+    import browser_use_applier as bu
+    module, client = dashboard
+    monkeypatch.setattr(bu, "BROWSER_USE_AVAILABLE", True)
+    assert client.post("/api/ai_retry", json={"url": "https://example.com/j/1"}).status_code == 401
+    assert client.post("/api/ai_retry", json={"url": "javascript:alert(1)"},
+                       headers={"X-Admin-Token": "offline-admin"}).get_json()["status"] == "error"
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    started = []
+    def _fake_thread(*a, **kw):
+        started.append(kw)
+        from unittest.mock import MagicMock
+        return MagicMock()
+    monkeypatch.setattr(module, "Thread", _fake_thread)
+    r = client.post("/api/ai_retry", json={"url": "https://jobs.example.com/j/1"},
+                    headers={"X-Admin-Token": "offline-admin"})
+    assert r.get_json()["status"] == "no_ai_key"
+    assert not started
+    assert not Path("applied_jobs_log.csv").exists()
+
+
+def test_ai_retry_dry_run_and_success_single_logging(dashboard, monkeypatch):
+    import browser_use_applier as bu
+    module, client = dashboard
+    monkeypatch.setattr(bu, "BROWSER_USE_AVAILABLE", True)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("COMPANY_CAP_ENABLED", "0")
+    Path("profile.json").write_text(json.dumps({"full_name": "Test Person", "email": "t@example.com", "phone": "+91 9000000000"}))
+    url = "https://jobs.example.com/ai/1"
+    calls = []
+
+    def fake_dry(self, u, t=None, c=None):
+        calls.append("dry")
+        return {"status": "dry_run", "submitted": False, "message": "filled only", "screenshot": None}
+
+    def fake_success(self, u, t=None, c=None):
+        calls.append("success")
+        self._record_applied_job(u, "Dev", "ExampleCorp", "AI applied")
+        return {"status": "success", "submitted": True, "message": "submitted", "screenshot": None}
+
+    monkeypatch.setattr(bu.BrowserUseJobApplier, "apply_sync", fake_dry)
+    res_dry = module.run_ai_agent_apply(url, "Dev", "ExampleCorp", dry_run=True)
+    assert res_dry["submitted"] is False
+    assert not Path("applied_jobs_log.csv").exists()
+
+    monkeypatch.setattr(bu.BrowserUseJobApplier, "apply_sync", fake_success)
+    res_ok = module.run_ai_agent_apply(url, "Dev", "ExampleCorp", dry_run=False)
+    assert res_ok["submitted"] is True
+    rows = list(csv.reader(open("applied_jobs_log.csv")))
+    assert sum(1 for r in rows if len(r) >= 4 and r[2] == url and r[3] == "Applied") == 1
+    assert module.load_stats()["applied"] == 1
+    assert calls == ["dry", "success"]
+
+
+def test_ai_retry_respects_shared_apply_lock(dashboard, monkeypatch):
+    import browser_use_applier as bu
+    module, _ = dashboard
+    monkeypatch.setattr(bu, "BROWSER_USE_AVAILABLE", True)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("COMPANY_CAP_ENABLED", "0")
+    called = []
+    monkeypatch.setattr(bu.BrowserUseJobApplier, "apply_sync", lambda *a, **kw: called.append(1))
+    assert module._APPLY_LOCK.acquire(blocking=False)
+    try:
+        res = module.run_ai_agent_apply("https://jobs.example.com/busy/1")
+    finally:
+        module._APPLY_LOCK.release()
+    assert res["status"] == "busy"
+    assert not called
+
+
+def test_dashboard_failed_row_shows_ai_retry_button(dashboard, monkeypatch):
+    _, client = dashboard
+    monkeypatch.setattr(__import__("main").app_tracker, "get_status", lambda u: "")
+    with open("applied_jobs_log.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["Date", "Job Title", "URL", "Status", "Notes"])
+        w.writerow(["2026-12-25 10:00:00", "Failed Role", "https://careers.example.com/fail1", "Failed", "Timeout"])
+        w.writerow(["2026-12-25 10:01:00", "OK Role", "https://careers.example.com/ok2", "Applied", "Manual apply"])
+    body = client.get("/?token=offline-admin").get_data(as_text=True)
+    assert "aiRetry" in body
+    assert "data-ai-url=" in body
+    assert "https://careers.example.com/fail1" in body

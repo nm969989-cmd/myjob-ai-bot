@@ -446,6 +446,8 @@ import queue
 file_lock = threading.RLock()
 _APPLY_LOCK = threading.Lock()
 _APPLY_LOCAL = threading.local()
+_AI_RUN_STATUS = {}
+_AI_RUN_LOCK = threading.Lock()
 application_queue = queue.Queue()
 
 def auto_bug_fixer(error: Exception, context: str = ""):
@@ -5868,6 +5870,11 @@ def home():
                                        f'class="ml-1 text-xs align-middle">📸</button>')
                 except Exception:
                     proof_badge = ""
+                ai_retry_btn = ""
+                if lifecycle == "failed" and urlsplit(str(url)).scheme in ("http", "https"):
+                    ai_retry_btn = (f'<button type="button" data-ai-url="{escape(url, quote=True)}" '
+                                    f'onclick="aiRetry(this.dataset.aiUrl)" title="Retry with Browser-Use AI agent" '
+                                    f'class="px-2 py-1 bg-indigo-600/30 hover:bg-indigo-500 border border-indigo-500/50 rounded text-xs text-indigo-200 hover:text-white transition-all mr-1">🤖 AI Retry</button>')
                 url = url if urlsplit(url).scheme in ("http", "https") else "#"
                 url, title, date = escape(url, quote=True), escape(title), escape(date)
                 recent_jobs_html += f'''
@@ -5879,6 +5886,7 @@ def home():
                         <button data-job-url="{url}" onclick="markCRM(this.dataset.jobUrl, 'Interview')" class="px-2 py-1 bg-purple-600/30 hover:bg-purple-500 border border-purple-500/50 rounded text-xs text-purple-200 hover:text-white transition-all mr-1">📞 Interview</button>
                         <button data-job-url="{url}" onclick="markCRM(this.dataset.jobUrl, 'Offer')" class="px-2 py-1 bg-amber-600/30 hover:bg-amber-500 border border-amber-500/50 rounded text-xs text-amber-200 hover:text-white transition-all mr-1">🏆 Offer</button>
                         <button data-job-url="{url}" onclick="markCRM(this.dataset.jobUrl, 'Rejected')" class="px-2 py-1 bg-red-900/50 hover:bg-red-700 border border-red-700/50 rounded text-xs text-red-200 hover:text-white transition-all">❌ Reject</button>
+                        {ai_retry_btn}
                     </td>
                 </tr>'''
         recent_jobs_html += '</tbody></table></div>'
@@ -6130,6 +6138,126 @@ def api_manual_apply():
         Thread(target=run, daemon=True).start()
         return {"status": "success", "message": "Application started in background."}
     return {"status": "error", "message": "Invalid URL"}
+
+def run_ai_agent_apply(job_url, job_title=None, company=None, dry_run=True,
+                       force=False, source_label="Dashboard AI retry"):
+    """Run the Browser-Use AI agent under the shared apply lock and company cap.
+
+    Browser-use records confirmed submissions itself via ``log_job`` (single
+    accounting funnel); this wrapper must never log Applied a second time.
+    Dry runs never submit and never enter the CSV/tracker/stats.
+    """
+    global playwright_active
+    _APPLY_LOCAL.deferred_busy = False
+    try:
+        from browser_use_applier import BrowserUseJobApplier, BROWSER_USE_AVAILABLE
+    except Exception:
+        BROWSER_USE_AVAILABLE = False
+        BrowserUseJobApplier = None
+    if not BROWSER_USE_AVAILABLE or BrowserUseJobApplier is None:
+        return {"status": "unavailable", "submitted": False, "message": "browser-use package is not available"}
+    if not os.getenv("GEMINI_API_KEY"):
+        return {"status": "no_ai_key", "submitted": False,
+                "message": "GEMINI_API_KEY is required for Browser-Use AI Agent (Groq alone does not power it)"}
+    if not force:
+        try:
+            from application_tracker import check_company_cap
+            _cap_ok, _cap_reason = check_company_cap(job_url)
+            if not _cap_ok:
+                return {"status": "skipped", "skipped": True, "submitted": False, "message": _cap_reason}
+        except Exception as _cap_err:
+            print(f"[AI Retry] Company cap check skipped: {str(_cap_err)[:120]}")
+    if not _APPLY_LOCK.acquire(blocking=False):
+        _APPLY_LOCAL.deferred_busy = True
+        return {"status": "busy", "submitted": False, "message": "Another browser application is running"}
+    playwright_active = True
+    try:
+        applier = BrowserUseJobApplier(dry_run=bool(dry_run))
+        res = applier.apply_sync(job_url, job_title or "Software Developer", company or "Company")
+        if not isinstance(res, dict):
+            res = {"status": "error", "submitted": False, "message": str(res)[:200]}
+        if res.get("screenshot"):
+            try:
+                import proof_store
+                proof_store.record_screenshot(job_url, res["screenshot"], "ai")
+            except Exception:
+                pass
+        return res
+    except Exception as exc:
+        return {"status": "error", "submitted": False, "message": f"AI agent error: {str(exc)[:200]}"}
+    finally:
+        playwright_active = False
+        _APPLY_LOCK.release()
+
+
+@app.route("/api/ai_retry", methods=["POST"])
+def api_ai_retry():
+    """Start a Browser-Use AI agent retry (live submit by default, dry_run optional)."""
+    data = request.get_json(silent=True) or {}
+    url = _normalize_http_url(data.get("url"))
+    if not url:
+        return {"status": "error", "message": "Invalid URL"}
+    final_url = bypass_blog_redirect(url)
+    if not _normalize_http_url(final_url):
+        return {"status": "error", "message": "Invalid resolved URL"}
+    force = bool(data.get("force"))
+    dry_run = bool(data.get("dry_run", False))
+    job_title = str(data.get("job_title") or "")[:120]
+    company = str(data.get("company") or "")[:120]
+    if not force:
+        try:
+            from application_tracker import check_company_cap
+            _cap_ok, _cap_reason = check_company_cap(final_url)
+            if not _cap_ok:
+                log_job(final_url, "AI Agent Retry", False, _cap_reason)
+                return {"status": "skipped", "skipped": True, "message": _cap_reason}
+        except Exception:
+            pass
+    try:
+        from browser_use_applier import BROWSER_USE_AVAILABLE
+    except Exception:
+        BROWSER_USE_AVAILABLE = False
+    if not BROWSER_USE_AVAILABLE:
+        return {"status": "unavailable", "message": "browser-use package is not available"}
+    if not os.getenv("GEMINI_API_KEY"):
+        return {"status": "no_ai_key", "message": "GEMINI_API_KEY is required for Browser-Use AI Agent"}
+    import uuid
+    run_id = uuid.uuid4().hex[:12]
+    started_ts = time.time()
+    with _AI_RUN_LOCK:
+        _AI_RUN_STATUS[final_url] = {"state": "running", "run_id": run_id,
+                                     "started_ts": started_ts, "result": None}
+        if len(_AI_RUN_STATUS) > 50:
+            for _k in sorted(_AI_RUN_STATUS, key=lambda k: _AI_RUN_STATUS[k].get("started_ts", 0))[:10]:
+                _AI_RUN_STATUS.pop(_k, None)
+
+    def _run():
+        res = run_ai_agent_apply(final_url, job_title, company, dry_run=dry_run,
+                                 force=force, source_label="Dashboard AI retry")
+        st = res.get("status") or "error"
+        if st in ("incomplete", "error"):
+            log_job(final_url, "AI Agent Retry", False,
+                    str(res.get("message") or "AI agent did not submit")[:180], is_failed=True)
+        with _AI_RUN_LOCK:
+            _AI_RUN_STATUS[final_url] = {
+                "state": "done", "run_id": run_id, "started_ts": started_ts,
+                "result": {"status": st, "submitted": bool(res.get("submitted")),
+                           "message": str(res.get("message") or "")[:400]},
+            }
+
+    Thread(target=_run, daemon=True).start()
+    return {"status": "started", "message": "AI agent retry started in background.", "run_id": run_id}
+
+
+@app.route("/api/ai_retry/status")
+def api_ai_retry_status():
+    url = _normalize_http_url(request.args.get("url"))
+    if not url:
+        return {"state": "unknown", "message": "Invalid URL"}, 400
+    with _AI_RUN_LOCK:
+        entry = _AI_RUN_STATUS.get(url) or _AI_RUN_STATUS.get(bypass_blog_redirect(url)) or {}
+    return {"state": entry.get("state", "idle"), "result": entry.get("result")}
+
 
 @app.route("/api/update_profile", methods=["POST"])
 def api_update_profile():
@@ -7579,16 +7707,18 @@ if bot:
             try:
                 final_url = bypass_blog_redirect(target_url)
 
-                # 1. Try Browser-Use AI Agent
+                # 1. Try Browser-Use AI Agent (shares _APPLY_LOCK + company cap)
                 try:
-                    from browser_use_applier import BrowserUseJobApplier, BROWSER_USE_AVAILABLE
-                    if BROWSER_USE_AVAILABLE and os.getenv("GEMINI_API_KEY"):
+                    if os.getenv("GEMINI_API_KEY"):
                         # Submitting is irreversible, so live mode is opt-in.
                         # Default is dry-run: the agent fills the form, screenshots the
                         # review page, and stops. Set BROWSER_USE_DRY_RUN=0 to submit.
                         _bu_dry = os.getenv("BROWSER_USE_DRY_RUN", "1").strip() not in ("0", "false", "False", "no")
-                        applier = BrowserUseJobApplier(dry_run=_bu_dry)
-                        res = applier.apply_sync(final_url, "Software Developer", "Target Employer")
+                        res = run_ai_agent_apply(final_url, "Software Developer", "Target Employer",
+                                                 dry_run=_bu_dry, source_label="Telegram alert AI apply")
+                        if res.get("status") == "skipped":
+                            bot.send_message(chat_id, f"⏭ Skipped ({res.get('message', 'Company cap reached')}):\n{final_url}")
+                            return
                         if res.get("status") == "dry_run":
                             try:
                                 bot.send_message(chat_id, "🧪 <b>Dry run complete</b> — the form was filled but <b>not submitted</b>.\n\n"

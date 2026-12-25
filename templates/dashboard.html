@@ -774,6 +774,44 @@
     } catch(e) { statusEl.textContent = '❌ Error'; }
   }
 
+  async function aiRetry(url) {
+    if (!confirm('Retry this job with the Browser-Use AI agent?\nOK = live submit attempt, Cancel = do nothing.')) return;
+    const statusEl = document.getElementById('ctrlStatus');
+    statusEl.textContent = '🤖 Starting AI agent retry...';
+    statusEl.style.color = '#a5b4fc';
+    try {
+      const res = await adminFetch('api/ai_retry', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({url: url})
+      });
+      const data = await res.json();
+      if (data.status !== 'started') {
+        statusEl.textContent = '⏭ ' + (data.message || data.status);
+        statusEl.style.color = data.status === 'skipped' ? '#fbbf24' : '#f87171';
+        return;
+      }
+      for (let i = 0; i < 40; i++) {
+        await new Promise(r => setTimeout(r, 4000));
+        const st = await (await adminFetch('api/ai_retry/status?url=' + encodeURIComponent(url))).json();
+        if (st.state === 'done') {
+          const r = st.result || {};
+          statusEl.textContent = r.status === 'success' && r.submitted
+            ? '✅ AI agent submitted the application!'
+            : '⚠️ AI agent ' + (r.status || 'incomplete') + ': ' + (r.message || '').slice(0, 120);
+          statusEl.style.color = r.status === 'success' && r.submitted ? '#4ade80' : '#fbbf24';
+          if (r.status === 'success' && r.submitted) setTimeout(() => location.reload(), 2000);
+          return;
+        }
+        statusEl.textContent = '🤖 AI agent working... (' + (i + 1) * 4 + 's)';
+      }
+      statusEl.textContent = '⏳ AI agent still running — check back shortly.';
+    } catch (e) {
+      statusEl.textContent = '❌ AI retry error: ' + e.message;
+      statusEl.style.color = '#f87171';
+    }
+  }
+
   async function manualApply() {
     const url = document.getElementById('manualUrl').value;
     if(!url) return;

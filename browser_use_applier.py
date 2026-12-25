@@ -324,41 +324,18 @@ Instructions for the Application:
             return loop.run_until_complete(self.apply_async(job_url, job_title, company))
 
     def _record_applied_job(self, url: str, role: str, company: str, note: str):
-        """Records a submitted application in the shared dedup list and CSV log.
+        """Record a confirmed submission through the single shared accounting funnel.
 
-        Column order MUST match main.py / dashboard / tracker:
-        Date, Job Title, URL, Status, Notes (putting Company in column 3 used to
-        corrupt URL lookups in the dashboard and CSV migration).
+        ``main.log_job`` atomically updates stats_daily.json, the 5-column CSV log,
+        applied_jobs.json dedup list, and the lifecycle tracker under file_lock.
+        Keeping this as the only write path prevents double CSV rows and stats drift.
         """
         try:
-            import csv
-            from main import save_applied_job, file_lock
-            with file_lock:
-                save_applied_job(url)
-                csv_file = "applied_jobs_log.csv"
-                file_exists = os.path.exists(csv_file) and os.path.getsize(csv_file) > 0
-                with open(csv_file, "a", newline="", encoding="utf-8") as f:
-                    writer = csv.writer(f)
-                    if not file_exists:
-                        writer.writerow(["Date", "Job Title", "URL", "Status", "Notes"])
-                    writer.writerow([
-                        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                        role,
-                        url,
-                        "Applied",
-                        f"{company} — {note}" if company and company != "Company" else note,
-                    ])
+            from main import log_job
+            full_note = f"{company} — {note}" if company and company != "Company" else note
+            log_job(url, role or "AI Agent Application", True, full_note)
         except Exception as e:
-            print(f"[BrowserUseApplier] Error updating applied_jobs.json/CSV: {e}")
-
-        try:
-            import application_tracker as tracker
-            tracker.record_application(
-                url, title=role or "", company=company or "",
-                source=url, note=note or "",
-            )
-        except Exception as e:
-            print(f"[BrowserUseApplier] Error updating application tracker: {e}")
+            print(f"[BrowserUseApplier] Error recording applied job: {e}")
 
 
 def run_browser_use_apply(job_url: str, job_title: str = None, company: str = None,
