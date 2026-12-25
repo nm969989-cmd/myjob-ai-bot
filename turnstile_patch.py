@@ -83,6 +83,46 @@ def ensure_extension_capable_launch(launch_kwargs: dict, headless=None) -> dict:
     return launch_kwargs
 
 
+def launch_persistent_context_with_extension(playwright, user_data_dir, launch_kwargs=None,
+                                             headless=None, **extra):
+    """Launch a persistent context on extension-capable Chromium with safe fallback.
+
+    If ``channel='chromium'`` was added by this helper but the full Chrome-for-
+    Testing binary is not installed, retry once on the default headless shell
+    (Turnstile patch will log a single capability hint instead of breaking applies).
+    """
+    kwargs = dict(launch_kwargs or {})
+    kwargs.update(extra)
+    added_channel = False
+    if is_enabled() and not (kwargs.get("channel") or kwargs.get("executable_path")):
+        ensure_extension_capable_launch(kwargs, headless=headless)
+        added_channel = "channel" in kwargs
+    try:
+        return playwright.chromium.launch_persistent_context(user_data_dir, **kwargs)
+    except Exception as e:
+        if not added_channel:
+            raise
+        print(f"[Turnstile Patch] Full Chromium unavailable ({str(e)[:100]}); retrying with default headless shell.")
+        kwargs.pop("channel", None)
+        return playwright.chromium.launch_persistent_context(user_data_dir, **kwargs)
+
+
+def launch_with_extension_fallback(playwright, headless=None, **kwargs):
+    """Same capability selection/fallback for non-persistent ``chromium.launch``."""
+    added_channel = False
+    if is_enabled() and not (kwargs.get("channel") or kwargs.get("executable_path")):
+        ensure_extension_capable_launch(kwargs, headless=headless)
+        added_channel = "channel" in kwargs
+    try:
+        return playwright.chromium.launch(headless=headless, **kwargs)
+    except Exception as e:
+        if not added_channel:
+            raise
+        print(f"[Turnstile Patch] Full Chromium unavailable ({str(e)[:100]}); retrying with default headless shell.")
+        kwargs.pop("channel", None)
+        return playwright.chromium.launch(headless=headless, **kwargs)
+
+
 def load_for_playwright_browser(browser) -> bool:
     """Load unpacked extension via browser-level CDP session on a Playwright Browser."""
     global _CDP_UNSUPPORTED

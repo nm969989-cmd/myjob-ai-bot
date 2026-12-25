@@ -2262,6 +2262,7 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False,
     _APPLY_LOCAL.blocked_reason = ""
     _APPLY_LOCAL.approval_skipped = False
     _APPLY_LOCAL.approval_reason = ""
+    _APPLY_LOCAL.approval_done_for = ""
     if not force:
         try:
             from application_tracker import check_company_cap
@@ -2336,6 +2337,7 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
     """
     global playwright_active
     playwright_active = True
+    _APPLY_LOCAL.approval_done_for = ""
     import tempfile as _tempfile
     import shutil as _shutil_run
     _shot_dir = _tempfile.mkdtemp(prefix="pw_apply_shots_")
@@ -2394,11 +2396,12 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                 print(f"[Browser] channel='chrome' unavailable ({str(_ch_err)[:80]}); falling back to bundled Chromium.")
                 launch_kwargs.pop("channel", None)
                 try:
-                    from turnstile_patch import ensure_extension_capable_launch
-                    ensure_extension_capable_launch(launch_kwargs, headless=headless_mode)
+                    from turnstile_patch import launch_persistent_context_with_extension
+                    context = launch_persistent_context_with_extension(
+                        p, user_data_dir=user_data_dir, launch_kwargs=launch_kwargs,
+                        headless=headless_mode)
                 except Exception:
-                    pass
-                context = p.chromium.launch_persistent_context(user_data_dir=user_data_dir, **launch_kwargs)
+                    context = p.chromium.launch_persistent_context(user_data_dir=user_data_dir, **launch_kwargs)
             try:
                 from turnstile_patch import load_for_playwright_context
                 load_for_playwright_context(context)
@@ -2513,11 +2516,11 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                 )
 
             try:
-                from turnstile_patch import ensure_extension_capable_launch
-                ensure_extension_capable_launch(launch_kwargs, headless=headless_mode)
+                from turnstile_patch import launch_persistent_context_with_extension
+                browser = launch_persistent_context_with_extension(
+                    p, user_data_dir, launch_kwargs=launch_kwargs, headless=headless_mode)
             except Exception:
-                pass
-            browser = p.chromium.launch_persistent_context(user_data_dir, **launch_kwargs)
+                browser = p.chromium.launch_persistent_context(user_data_dir, **launch_kwargs)
             state_file = "state.json"
             os.makedirs("videos", exist_ok=True)
 
@@ -2876,11 +2879,12 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                                             pass
                                         os.makedirs(user_data_dir, exist_ok=True)
                                         try:
-                                            from turnstile_patch import ensure_extension_capable_launch
-                                            ensure_extension_capable_launch(launch_kwargs, headless=headless_mode)
+                                            from turnstile_patch import launch_persistent_context_with_extension
+                                            context = launch_persistent_context_with_extension(
+                                                p, user_data_dir, launch_kwargs=launch_kwargs,
+                                                headless=headless_mode)
                                         except Exception:
-                                            pass
-                                        context = p.chromium.launch_persistent_context(user_data_dir, **launch_kwargs)
+                                            context = p.chromium.launch_persistent_context(user_data_dir, **launch_kwargs)
                                         try:
                                             from turnstile_patch import load_for_playwright_context
                                             load_for_playwright_context(context)
@@ -3867,7 +3871,11 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                     import apply_approval
                     _need_approval = (apply_approval.approval_required()
                                       if require_approval is None else bool(require_approval))
+                    # One approval per application even on multi-step forms.
+                    if getattr(_APPLY_LOCAL, "approval_done_for", "") == job_url:
+                        _need_approval = False
                     if _need_approval:
+                        _APPLY_LOCAL.approval_done_for = job_url
                         _company = ""
                         try:
                             from application_tracker import canonical_company_key
@@ -6198,8 +6206,8 @@ def api_manual_apply():
                 if not _cap_ok:
                     log_job(final_url, "Web Dashboard /apply", False, _cap_reason)
                     return {"status": "skipped", "skipped": True, "message": _cap_reason}
-            except Exception:
-                pass
+            except Exception as _cap_err:
+                print(f"[CompanyCap] Dashboard check failed (fail-open): {str(_cap_err)[:120]}")
         print(f"[Dashboard] Manual apply initiated for {final_url}")
         
         def run():
@@ -6224,13 +6232,66 @@ def api_manual_apply():
         return {"status": "success", "message": "Application started in background."}
     return {"status": "error", "message": "Invalid URL"}
 
+def _applier_python_path():
+    """Return the interpreter of the separate ``.venv-applier`` (browser-use), if installed."""
+    override = os.getenv("APPLIER_PYTHON", "").strip()
+    if override:
+        return override if os.path.isfile(override) and os.access(override, os.X_OK) else None
+    base = os.path.dirname(os.path.abspath(__file__))
+    for rel in ("bin/python", "bin/python3", "Scripts/python.exe"):
+        cand = os.path.join(base, ".venv-applier", rel)
+        if os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    return None
+
+
+def drain_applier_receipts() -> int:
+    """Consume confirmed-submission receipts from standalone .venv-applier runs.
+
+    Routes them through ``log_job`` exactly once so the subprocess bridge uses
+    the same CSV/stats/tracker accounting funnel as every other apply path.
+    """
+    try:
+        import browser_use_applier as _bu
+        path, lock = _bu.RECEIPT_FILE, _bu._RECEIPT_LOCK
+    except Exception:
+        path, lock = "applier_receipts.json", threading.RLock()
+    with lock:
+        if not os.path.isfile(path):
+            return 0
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            data = []
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    if not isinstance(data, list):
+        return 0
+    count = 0
+    for rec in data:
+        if not isinstance(rec, dict) or not rec.get("url"):
+            continue
+        try:
+            log_job(rec["url"], rec.get("role") or "AI Agent Application", True,
+                    rec.get("note") or "Auto-Applied via Browser-Use AI Agent")
+            count += 1
+        except Exception as _e:
+            print(f"[AI Retry] Receipt logging failed: {str(_e)[:120]}")
+    return count
+
+
 def run_ai_agent_apply(job_url, job_title=None, company=None, dry_run=True,
-                       force=False, source_label="Dashboard AI retry"):
+                       force=False, source_label="Dashboard AI retry",
+                       require_approval=None):
     """Run the Browser-Use AI agent under the shared apply lock and company cap.
 
-    Browser-use records confirmed submissions itself via ``log_job`` (single
-    accounting funnel); this wrapper must never log Applied a second time.
-    Dry runs never submit and never enter the CSV/tracker/stats.
+    Supports both an in-process install and the documented separate
+    ``.venv-applier`` environment via a subprocess bridge. Confirmed submissions
+    are recorded once through ``log_job`` (single accounting funnel). Dry runs
+    never submit and never enter the CSV/tracker/stats.
     """
     global playwright_active
     _APPLY_LOCAL.deferred_busy = False
@@ -6239,8 +6300,6 @@ def run_ai_agent_apply(job_url, job_title=None, company=None, dry_run=True,
     except Exception:
         BROWSER_USE_AVAILABLE = False
         BrowserUseJobApplier = None
-    if not BROWSER_USE_AVAILABLE or BrowserUseJobApplier is None:
-        return {"status": "unavailable", "submitted": False, "message": "browser-use package is not available"}
     if not os.getenv("GEMINI_API_KEY"):
         return {"status": "no_ai_key", "submitted": False,
                 "message": "GEMINI_API_KEY is required for Browser-Use AI Agent (Groq alone does not power it)"}
@@ -6251,22 +6310,117 @@ def run_ai_agent_apply(job_url, job_title=None, company=None, dry_run=True,
             if not _cap_ok:
                 return {"status": "skipped", "skipped": True, "submitted": False, "message": _cap_reason}
         except Exception as _cap_err:
-            print(f"[AI Retry] Company cap check skipped: {str(_cap_err)[:120]}")
+            print(f"[AI Retry] Company cap check failed (fail-open): {str(_cap_err)[:120]}")
     if not _APPLY_LOCK.acquire(blocking=False):
         _APPLY_LOCAL.deferred_busy = True
         return {"status": "busy", "submitted": False, "message": "Another browser application is running"}
     playwright_active = True
     try:
-        applier = BrowserUseJobApplier(dry_run=bool(dry_run))
-        res = applier.apply_sync(job_url, job_title or "Software Developer", company or "Company")
-        if not isinstance(res, dict):
-            res = {"status": "error", "submitted": False, "message": str(res)[:200]}
-        if res.get("screenshot"):
-            try:
+        # F1: never let the AI agent submit without human approval when enabled.
+        _need_approval = False
+        try:
+            import apply_approval
+            _need_approval = (apply_approval.approval_required()
+                              if require_approval is None else bool(require_approval))
+            if _need_approval:
+                _req = apply_approval.create_request(
+                    job_url,
+                    title=str(job_title or "")[:120],
+                    company=str(company or "")[:120],
+                )
+                if bot and load_chat_id():
+                    apply_approval.send_telegram_preview(
+                        bot, load_chat_id(), _req,
+                        caption=(f"🤖 Approve AI agent application?\n{job_title or job_url[:80]}\n\n"
+                                 "The agent will fill and submit this form after approval."),
+                    )
+                print(f"[Approval] Waiting for AI retry decision on {job_url[:80]} (id={_req.id})")
+                _decision = apply_approval.wait_for_decision(_req)
+                if _decision != "approve":
+                    _APPLY_LOCAL.approval_skipped = True
+                    _APPLY_LOCAL.approval_reason = (
+                        "Approval skipped by user" if _decision == "skip"
+                        else "Approval timed out (not submitted)"
+                    )
+                    return {"status": "skipped", "skipped": True, "submitted": False,
+                            "message": _APPLY_LOCAL.approval_reason}
+        except Exception as _approval_err:
+            print(f"[Approval] AI retry approval error: {str(_approval_err)[:120]}")
+            if _need_approval:
+                _APPLY_LOCAL.approval_skipped = True
+                _APPLY_LOCAL.approval_reason = "Approval system error (not submitted)"
+                return {"status": "skipped", "skipped": True, "submitted": False,
+                        "message": _APPLY_LOCAL.approval_reason}
+
+        if BROWSER_USE_AVAILABLE and BrowserUseJobApplier is not None:
+            applier = BrowserUseJobApplier(dry_run=bool(dry_run))
+            res = applier.apply_sync(job_url, job_title or "Software Developer", company or "Company")
+            if not isinstance(res, dict):
+                res = {"status": "error", "submitted": False, "message": str(res)[:200]}
+            if res.get("screenshot"):
+                try:
+                    import proof_store
+                    proof_store.record_screenshot(job_url, res["screenshot"], "ai")
+                except Exception:
+                    pass
+            return res
+
+        # Subprocess bridge to the separate .venv-applier environment.
+        applier_py = _applier_python_path()
+        if not applier_py:
+            return {"status": "unavailable", "submitted": False,
+                    "message": "browser-use package is not available in this environment; "
+                               "install it in .venv-applier to enable AI Retry"}
+        import subprocess
+        import tempfile
+        app_dir = os.path.dirname(os.path.abspath(__file__))
+        _work_dir = tempfile.mkdtemp(prefix="ai_retry_")
+        _result_file = os.path.join(_work_dir, "result.json")
+        _cmd = [applier_py, os.path.join(app_dir, "browser_use_applier.py"), job_url,
+                "--result-file", _result_file]
+        if job_title:
+            _cmd += ["--role", str(job_title)[:120]]
+        if company:
+            _cmd += ["--company", str(company)[:120]]
+        if dry_run:
+            _cmd += ["--dry-run"]
+        try:
+            _proc = subprocess.run(
+                _cmd, cwd=app_dir, capture_output=True, text=True,
+                timeout=float(os.getenv("APPLIER_TIMEOUT", "600")),
+            )
+            res = {}
+            if os.path.isfile(_result_file):
+                try:
+                    with open(_result_file, "r", encoding="utf-8") as f:
+                        loaded = json.load(f)
+                    if isinstance(loaded, dict):
+                        res = loaded
+                except Exception:
+                    pass
+            if not res:
+                _tail = (_proc.stderr or _proc.stdout or "AI applier exited without a result")[-200:]
+                res = {"status": "error", "submitted": False,
+                       "message": f"AI applier exited {_proc.returncode}: {_tail}"}
+        except subprocess.TimeoutExpired:
+            res = {"status": "error", "submitted": False, "message": "AI applier timed out"}
+        except Exception as exc:
+            res = {"status": "error", "submitted": False,
+                   "message": f"AI applier bridge error: {str(exc)[:200]}"}
+        try:
+            drain_applier_receipts()
+        except Exception as _drain_err:
+            print(f"[AI Retry] Receipt drain failed: {str(_drain_err)[:120]}")
+        try:
+            # Defensive: legacy applier may not emit a receipt; log once if missing.
+            if res.get("submitted") and str(app_tracker.get_status(job_url) or "").lower() != "applied":
+                log_job(job_url, job_title or "AI Agent Application", True,
+                        "Auto-Applied via Browser-Use AI Agent")
+            if res.get("screenshot"):
                 import proof_store
                 proof_store.record_screenshot(job_url, res["screenshot"], "ai")
-            except Exception:
-                pass
+        except Exception:
+            pass
         return res
     except Exception as exc:
         return {"status": "error", "submitted": False, "message": f"AI agent error: {str(exc)[:200]}"}
@@ -6289,6 +6443,8 @@ def api_ai_retry():
     dry_run = bool(data.get("dry_run", False))
     job_title = str(data.get("job_title") or "")[:120]
     company = str(data.get("company") or "")[:120]
+    _approval_override = ({"require_approval": bool(data.get("require_approval"))}
+                          if isinstance(data.get("require_approval"), bool) else {})
     if not force:
         try:
             from application_tracker import check_company_cap
@@ -6296,14 +6452,14 @@ def api_ai_retry():
             if not _cap_ok:
                 log_job(final_url, "AI Agent Retry", False, _cap_reason)
                 return {"status": "skipped", "skipped": True, "message": _cap_reason}
-        except Exception:
-            pass
+        except Exception as _cap_err:
+            print(f"[AI Retry] Company cap check failed (fail-open): {str(_cap_err)[:120]}")
     try:
         from browser_use_applier import BROWSER_USE_AVAILABLE
     except Exception:
         BROWSER_USE_AVAILABLE = False
-    if not BROWSER_USE_AVAILABLE:
-        return {"status": "unavailable", "message": "browser-use package is not available"}
+    if not BROWSER_USE_AVAILABLE and not _applier_python_path():
+        return {"status": "unavailable", "message": "browser-use package is not available; install it in .venv-applier"}
     if not os.getenv("GEMINI_API_KEY"):
         return {"status": "no_ai_key", "message": "GEMINI_API_KEY is required for Browser-Use AI Agent"}
     import uuid
@@ -6318,7 +6474,8 @@ def api_ai_retry():
 
     def _run():
         res = run_ai_agent_apply(final_url, job_title, company, dry_run=dry_run,
-                                 force=force, source_label="Dashboard AI retry")
+                                 force=force, source_label="Dashboard AI retry",
+                                 **_approval_override)
         st = res.get("status") or "error"
         if st in ("incomplete", "error"):
             log_job(final_url, "AI Agent Retry", False,
@@ -6336,6 +6493,10 @@ def api_ai_retry():
 
 @app.route("/api/ai_retry/status")
 def api_ai_retry_status():
+    try:
+        drain_applier_receipts()
+    except Exception:
+        pass
     url = _normalize_http_url(request.args.get("url"))
     if not url:
         return {"state": "unknown", "message": "Invalid URL"}, 400
@@ -6360,7 +6521,7 @@ def api_approve_apply():
     action = str(data.get("action") or "").strip()
     if action not in ("approve", "skip"):
         return {"status": "error", "message": "Invalid action"}, 400
-    if apply_approval.resolve_request(req_id, action, actor="dashboard"):
+    if apply_approval.resolve_request(req_id, action, actor="dashboard", bot=bot):
         return {"status": "ok", "message": f"Approval {action} recorded."}
     return {"status": "expired", "message": "Request already finished or timed out."}, 409
 

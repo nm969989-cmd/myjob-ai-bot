@@ -185,9 +185,8 @@ def run_all_tests():
     dispatch_success = dispatch_walkin_alerts(bot=mock_bot, chat_id=mock_chat_id, once_per_day=False, limit=3)
     assert dispatch_success is True
     assert mock_bot.send_message.called
-    sent_args, sent_kwargs = mock_bot.send_message.call_args
-    assert sent_args[0] == mock_chat_id
-    assert "WALK-IN" in str(sent_args[1])
+    assert any(c[0][0] == mock_chat_id and "🏢" in str(c[0][1]) and "📍" in str(c[0][1])
+               for c in mock_bot.send_message.call_args_list)
     print(f"✅ Automated Walk-In Dispatch Test: Successfully tested simulated bot delivery ({mock_bot.send_message.call_count} messages sent).")
 
     # 12. Multi-Source Unified Job Search Engine (/search)

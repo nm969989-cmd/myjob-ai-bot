@@ -71,11 +71,26 @@ def _prune_map_unlocked(data: dict, max_entries: int = MAX_ENTRIES) -> dict:
     valid.sort(key=lambda x: x[0], reverse=True)
     keep = {url: meta for url, meta in ((u, data[u]) for _, u, _ in valid[:max_entries])}
     kept_files = {meta["file"] for meta in keep.values()}
+    # Active approval previews are advertised by /api/pending_approvals even
+    # before they become the final applied_ proof for a URL — never prune them.
+    protected_files = set()
+    try:
+        import apply_approval
+        for _pending in apply_approval.list_pending():
+            _purl = str(_pending.get("proof_url") or "")
+            if _purl.startswith("/screenshots/"):
+                _base = os.path.basename(_purl)
+                if _safe_file(_base):
+                    protected_files.add(_base)
+    except Exception:
+        pass
     # Remove PNG files previously managed by the map that fell outside the cap.
     now = time.time()
     try:
         for name in os.listdir(SCREENSHOT_DIR):
             if not _safe_file(name) or not name.lower().endswith(".png"):
+                continue
+            if name in protected_files:
                 continue
             full = os.path.join(SCREENSHOT_DIR, name)
             if name not in kept_files and name.startswith(("applied_", "failed_", "preview_", "ai_", "bu_")):

@@ -375,7 +375,11 @@ def check_for_interviews(bot_email, bot_password):
                         screenshot_path = f"interview_screenshot_{int(time.time())}.png"
                         try:
                             with sync_playwright() as p:
-                                browser = p.chromium.launch(headless=True)
+                                try:
+                                    from turnstile_patch import launch_with_extension_fallback
+                                    browser = launch_with_extension_fallback(p, headless=True)
+                                except Exception:
+                                    browser = p.chromium.launch(headless=True)
                                 page = browser.new_page(viewport={"width": 800, "height": 1000})
                                 page.goto(f"file://{os.path.abspath(html_path)}")
                                 page.screenshot(path=screenshot_path, full_page=True)

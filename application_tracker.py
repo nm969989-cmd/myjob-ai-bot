@@ -1236,7 +1236,15 @@ _ATS_COMPANY_PATTERNS = (
      re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
     ("ashby", re.compile(r"^jobs\.ashbyhq\.com$", re.I),
      re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
+    ("sr", re.compile(r"^(?:careers|jobs)\.smartrecruiters\.com$", re.I),
+     re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
+    ("icims", re.compile(r"^(?:careers|jobs)\.icims\.com$", re.I),
+     re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
     ("wd", re.compile(r"^([A-Za-z0-9_-]+)\.wd\d+\.myworkdayjobs\.com$", re.I), None),
+    ("sf", re.compile(r"^([A-Za-z0-9_-]+)\.(?:successfactors\.eu|successfactors\.com)$", re.I), None),
+    ("tt", re.compile(r"^([A-Za-z0-9_-]+)\.teamtailor\.com$", re.I), None),
+    ("recruitee", re.compile(r"^([A-Za-z0-9_-]+)\.recruitee\.com$", re.I), None),
+    ("gh_sub", re.compile(r"^([A-Za-z0-9_-]+)\.greenhouse\.io$", re.I), None),
 )
 _TWO_PART_TLDS = (".co.in", ".co.uk", ".com.au", ".co.nz", ".org.in", ".net.in", ".com.br")
 _COMPANY_STATUS_SET = {"applied", "screening", "interview", "offer", "rejected", "ghosted", "withdrawn"}
@@ -1264,8 +1272,8 @@ def canonical_company_key(url: str, company: str = "") -> str:
         m = host_re.match(host)
         if not m:
             continue
-        if prefix == "wd":
-            return f"wd:{(m.group(1) or '').lower()}"
+        if path_re is None:
+            return f"{prefix}:{(m.group(1) or '').lower()}"
         if path_re:
             sm = path_re.match(path)
             if sm and sm.group(1):

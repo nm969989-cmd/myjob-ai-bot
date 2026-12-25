@@ -19,16 +19,20 @@ from ats_board_feed import fetch_board, load_boards, matches_filters  # noqa: E4
 
 
 def parse_boards_arg(raw: str) -> list[dict]:
+    """Parse ``type:slug`` entries; supports both comma lists and ATS_BOARDS pipe syntax."""
     boards = []
     for part in (raw or "").split(","):
         item = part.strip()
         if not item:
             continue
-        typ, _, slug = item.partition(":")
-        typ, slug = typ.strip().lower(), slug.strip()
-        if typ not in ("greenhouse", "lever", "ashby") or not slug:
+        typ, _, slugs_raw = item.partition(":")
+        typ = typ.strip().lower()
+        if typ not in ("greenhouse", "lever", "ashby") or not slugs_raw.strip():
             raise ValueError(f"Invalid board spec: {item!r} (expected type:slug)")
-        boards.append({"type": typ, "slug": slug, "name": slug})
+        for slug in (s.strip() for s in slugs_raw.split("|")):
+            if not slug:
+                continue
+            boards.append({"type": typ, "slug": slug, "name": slug})
     return boards
 
 

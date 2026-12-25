@@ -166,7 +166,13 @@ def run_instahyre_mass_apply(skills="Software Engineer Fresher", max_application
         is_ci = os.getenv("CI") == "true" or os.getenv("GITHUB_ACTIONS") == "true"
         # On Hugging Face, xvfb is running so headless=False is safe. On headless Linux/CI without display, use headless=True
         use_headless = is_ci or (not is_huggingface and os.getenv("HEADFUL", "false").lower() != "true" and sys.platform != "win32")
-        browser = p.chromium.launch(headless=use_headless, args=['--no-sandbox', '--disable-blink-features=AutomationControlled'])
+        try:
+            from turnstile_patch import launch_with_extension_fallback
+            browser = launch_with_extension_fallback(
+                p, headless=use_headless,
+                args=['--no-sandbox', '--disable-blink-features=AutomationControlled'])
+        except Exception:
+            browser = p.chromium.launch(headless=use_headless, args=['--no-sandbox', '--disable-blink-features=AutomationControlled'])
         auth_file = "instahyre_auth.json"
         has_auth = os.path.exists(auth_file)
         

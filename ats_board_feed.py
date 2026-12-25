@@ -54,8 +54,10 @@ DEFAULT_LOCATIONS = (
     "india,bengaluru,bangalore,chennai,hyderabad,pune,mumbai,gurgaon,gurugram,noida,delhi,remote"
 )
 
-DEFAULT_POLL_MINUTES = 30.0
+DEFAULT_POLL_MINUTES = 20.0
 MIN_POLL_MINUTES = 5.0
+DEFAULT_MAX_PER_CYCLE = 10
+DEFAULT_MAX_PER_BOARD = 5
 
 _STATE_LOCK = threading.RLock()
 _STATE_FILE_DEFAULT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ats_feed_state.json")
@@ -365,12 +367,19 @@ def matches_filters(
     if ex_re and ex_re.search(title):
         return False
 
-    # Location filter ('' = all locations)
+    # Location filter ('' = all locations). A bare "remote" token alone must not
+    # admit non-India remote roles (e.g. "Remote - Brazil"): require an India/
+    # Indian-city token alongside "remote" unless the operator cleared locations.
     loc_raw = os.getenv("ATS_FEED_LOCATIONS", DEFAULT_LOCATIONS) if locations is None else locations
     if loc_raw is not None and loc_raw.strip():
         locs = [l.strip().lower() for l in loc_raw.split(",") if l.strip()]
-        if locs and not any(l in loc_text for l in locs):
-            return False
+        if locs:
+            india_locs = [l for l in locs if l != "remote"]
+            matched = any(l in loc_text for l in locs)
+            if matched and "remote" in locs and not any(l in loc_text for l in india_locs):
+                matched = False
+            if not matched:
+                return False
 
     # Age filter when timestamp is known
     if max_age_days is None:
@@ -437,9 +446,9 @@ def poll_and_enqueue(
         return stats
 
     if max_total is None:
-        max_total = int(os.getenv("ATS_FEED_MAX_PER_CYCLE", "5") or 5)
+        max_total = int(os.getenv("ATS_FEED_MAX_PER_CYCLE", str(DEFAULT_MAX_PER_CYCLE)) or DEFAULT_MAX_PER_CYCLE)
     if max_per_board is None:
-        max_per_board = int(os.getenv("ATS_FEED_MAX_PER_BOARD", "3") or 3)
+        max_per_board = int(os.getenv("ATS_FEED_MAX_PER_BOARD", str(DEFAULT_MAX_PER_BOARD)) or DEFAULT_MAX_PER_BOARD)
     max_total = max(1, int(max_total))
     max_per_board = max(1, int(max_per_board))
 

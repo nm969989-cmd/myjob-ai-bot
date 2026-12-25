@@ -95,11 +95,12 @@ def resolve_request(req_id: str, decision: str, actor: str = "dashboard",
         req.decision = decision
         req.decided_by = actor
         req.event.set()
-    if bot is not None and call is not None:
-        try:
-            bot.answer_callback_query(call.id, text="✅ Received — processing your choice…")
-        except Exception:
-            pass
+    if bot is not None:
+        if call is not None:
+            try:
+                bot.answer_callback_query(call.id, text="✅ Received — processing your choice…")
+            except Exception:
+                pass
         try:
             if req.message_id is not None and req.chat_id is not None:
                 bot.edit_message_reply_markup(

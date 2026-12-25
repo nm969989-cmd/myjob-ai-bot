@@ -42,6 +42,8 @@ channel_status.json
 last_job.json
 form_hash_cache.json
 retry_queue.json
+proof_screenshots.json
+applier_receipts.json
 cold_email_log.json
 ats_url_cache.json
 ats_boards.json

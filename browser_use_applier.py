@@ -12,9 +12,13 @@ import sys
 import json
 import time
 import asyncio
+import threading
 from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
+
+RECEIPT_FILE = "applier_receipts.json"
+_RECEIPT_LOCK = threading.RLock()
 
 # Ensure UTF-8 output on Windows
 if sys.platform == "win32":
@@ -326,16 +330,42 @@ Instructions for the Application:
     def _record_applied_job(self, url: str, role: str, company: str, note: str):
         """Record a confirmed submission through the single shared accounting funnel.
 
-        ``main.log_job`` atomically updates stats_daily.json, the 5-column CSV log,
-        applied_jobs.json dedup list, and the lifecycle tracker under file_lock.
-        Keeping this as the only write path prevents double CSV rows and stats drift.
+        In-process (main's venv): call ``main.log_job`` directly so stats_daily.json,
+        the 5-column CSV log, applied_jobs.json dedup list, and lifecycle tracker are
+        updated atomically under file_lock.
+
+        Standalone (.venv-applier subprocess): main's dependencies are unavailable,
+        so append a receipt that ``main.drain_applier_receipts()`` consumes exactly
+        once and routes into the same ``log_job`` funnel. Never double-log.
         """
+        full_note = f"{company} — {note}" if company and company != "Company" else note
+        role = role or "AI Agent Application"
+        main_mod = sys.modules.get("main")
+        if main_mod is not None and hasattr(main_mod, "log_job"):
+            try:
+                main_mod.log_job(url, role, True, full_note)
+                return
+            except Exception as e:
+                print(f"[BrowserUseApplier] Error recording applied job: {e}")
+                return
         try:
-            from main import log_job
-            full_note = f"{company} — {note}" if company and company != "Company" else note
-            log_job(url, role or "AI Agent Application", True, full_note)
+            with _RECEIPT_LOCK:
+                receipts = []
+                if os.path.isfile(RECEIPT_FILE):
+                    try:
+                        with open(RECEIPT_FILE, "r", encoding="utf-8") as f:
+                            data = json.load(f)
+                        if isinstance(data, list):
+                            receipts = data
+                    except Exception:
+                        receipts = []
+                receipts.append({"url": url, "role": role, "note": full_note, "ts": time.time()})
+                tmp = f"{RECEIPT_FILE}.{os.getpid()}.tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(receipts[-200:], f, indent=2)
+                os.replace(tmp, RECEIPT_FILE)
         except Exception as e:
-            print(f"[BrowserUseApplier] Error recording applied job: {e}")
+            print(f"[BrowserUseApplier] Error writing submission receipt: {e}")
 
 
 def run_browser_use_apply(job_url: str, job_title: str = None, company: str = None,
@@ -354,9 +384,25 @@ if __name__ == "__main__":
     _ap.add_argument("--company", default=None)
     _ap.add_argument("--dry-run", action="store_true",
                      help="Fill the form but DO NOT submit. Always use this first.")
+    _ap.add_argument("--result-file", default=None,
+                     help="Write the final JSON result here (used by main.py subprocess bridge).")
     _args = _ap.parse_args()
 
     print(f"Applying to {_args.url} ({'DRY RUN - will not submit' if _args.dry_run else 'LIVE'})")
-    _applier = BrowserUseJobApplier(dry_run=_args.dry_run)
-    _res = _applier.apply_sync(_args.url, _args.role, _args.company)
-    print("\nResult:", json.dumps(_res, indent=2))
+    _res = {"status": "error", "submitted": False, "message": "Unknown error", "job_url": _args.url}
+    try:
+        _applier = BrowserUseJobApplier(dry_run=_args.dry_run)
+        _res = _applier.apply_sync(_args.url, _args.role, _args.company)
+    except Exception as _exc:
+        _res = {"status": "error", "submitted": False,
+                "message": f"Browser-Use execution error: {str(_exc)[:200]}", "job_url": _args.url}
+    finally:
+        if _args.result_file:
+            try:
+                _tmp = f"{_args.result_file}.tmp"
+                with open(_tmp, "w", encoding="utf-8") as _f:
+                    json.dump(_res, _f, indent=2)
+                os.replace(_tmp, _args.result_file)
+            except Exception as _werr:
+                print(f"[BrowserUseApplier] Could not write result file: {_werr}")
+        print("\nResult:", json.dumps(_res, indent=2))
