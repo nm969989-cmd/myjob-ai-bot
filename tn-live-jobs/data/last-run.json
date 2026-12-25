@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-25T20:44:28.418Z",
-  "finished_at": "2026-12-25T20:48:15.333Z",
-  "duration_seconds": 92,
-  "validate_seconds": 135,
+  "started_at": "2026-12-25T20:58:18.589Z",
+  "finished_at": "2026-12-25T21:02:02.730Z",
+  "duration_seconds": 98,
+  "validate_seconds": 126,
   "trigger": "GitHub Actions (push)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 118,
-  "new_jobs": 16,
-  "removed_jobs": 16,
+  "verified_jobs": 88,
+  "new_jobs": 6,
+  "removed_jobs": 6,
   "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 118,
+    "live": 88,
     "loginRequired": 1,
     "dead": 30,
     "noSignal": 1,
     "redirected": 0,
     "documents": 19,
-    "unreachable": 0
+    "unreachable": 30
   },
   "source_status": [
     {
@@ -331,32 +331,32 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "128 job(s) from 11 search request(s)"
+      "detail": "168 job(s) from 12 search request(s)"
     },
     {
       "id": "naukri.com",
       "label": "Naukri.com",
       "tier": 2,
       "status": "ok",
-      "detail": "168 job(s) from 5 search page(s)"
+      "detail": "170 job(s) from 5 search page(s)"
     }
   ],
   "per_source": {
     "govt-tn": 19,
     "company-careers": 3,
     "tech-ats": 58,
-    "naukri": 168,
+    "naukri": 170,
     "apna": 151,
     "indeed": 0,
-    "linkedin": 128
+    "linkedin": 168
   },
   "dead_domains": {
+    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tnvelaivaaippu.gov.in": "fetch failed for https://tnvelaivaaippu.gov.in/: fetch failed",
     "tnpsc.gov.in": "fetch failed for https://www.tnpsc.gov.in/English/Notification.aspx: fetch failed",
-    "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
     "tcs.com": "fetch failed for https://ibegin.tcs.com/iBegin/api/careers/getJobPost: fetch failed",
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 184
+  "dropped_records": 203
 }
