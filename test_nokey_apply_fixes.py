@@ -121,3 +121,84 @@ class TestResumeFileDetection:
         page = _Page([{"name": "cover_letter", "id": "", "accept": "", "aria": "", "label": "Cover Letter"}])
         assert bo.detect_resume_file_fields(page) == []
         assert bo.detect_resume_file_fields(_Page([])) == []
+
+
+class TestRagProfileConsistency:
+    def test_profile_values_override_stale_qa_memory(self, monkeypatch):
+        monkeypatch.setattr(bo.time, "sleep", lambda *_: None)
+        values = {}
+        locs = {}
+
+        def make_loc(sel):
+            class _Loc:
+                def __init__(self):
+                    self._marked = False
+                def count(self): return 1
+                def is_visible(self, timeout=0): return True
+                def is_disabled(self): return False
+                def click(self, delay=0): pass
+                def fill(self, v): values[sel] = v
+                def get_attribute(self, k): return "1" if self._marked else None
+                def evaluate(self, js, arg=None):
+                    if arg is not None:
+                        values[sel] = arg
+                    self._marked = True
+            return _Loc()
+
+        items = [
+            {"question": "What is your expected CTC?", "selector": "#exp_ctc", "tag": "input", "type": "text"},
+            {"question": "Aggregate CGPA / Percentage", "selector": "#cgpa", "tag": "input", "type": "text"},
+            {"question": "Highest Education Qualification", "selector": "#degree", "tag": "input", "type": "text"},
+            {"question": "Year of graduation", "selector": "#grad", "tag": "input", "type": "text"},
+        ]
+        page = MagicMock()
+        page.frames = []
+        page.evaluate.return_value = items
+
+        def _locator(sel):
+            loc = locs.setdefault(sel, make_loc(sel))
+            return type("FirstWrap", (), {"first": loc})()
+
+        page.locator.side_effect = _locator
+
+        qa = {
+            "What are your salary expectations?": "30000",
+            "Expected CTC / Expected Salary": "4.5 LPA",
+            "Aggregate CGPA / Percentage": "8.2 CGPA",
+            "What is your highest level of education?": "Bachelor's Degree in Information Technology",
+            "Year of graduation / Passing out batch": "2025",
+        }
+        prof = {
+            "expected_salary": "₹5.5 - 7.0 LPA",
+            "cgpa": "8.6 CGPA",
+            "degree": "B.E. Computer Science & Engineering",
+            "batch": "2025 Batch",
+        }
+        filled = bo.apply_rag_memory_fallback(page, qa, prof)
+        got = dict(filled)
+        assert got["#exp_ctc"] == "₹5.5 - 7.0 LPA"
+        assert got["#cgpa"] == "8.6 CGPA"
+        assert got["#degree"] == "B.E. Computer Science & Engineering"
+        assert got["#grad"] == "2025"
+
+
+class TestBackgroundWorkerIsolation:
+    def test_skip_env_flag_prevents_worker_threads(self, monkeypatch):
+        import main as m
+        monkeypatch.setattr(m, "_BG_WORKERS_STARTED", False)
+        monkeypatch.setenv("MYJOB_SKIP_BG_WORKERS", "1")
+        started = []
+        monkeypatch.setattr(m.threading, "Thread", lambda *a, **kw: started.append(kw) or MagicMock())
+        m._start_background_workers()
+        assert started == []
+
+    def test_cloud_runner_scopes_skip_env_to_main_import(self, monkeypatch):
+        import os
+        import main as m
+        import cloud_runner
+        monkeypatch.delenv("MYJOB_SKIP_BG_WORKERS", raising=False)
+        # main already imported in test process; flag must still be restored
+        res = cloud_runner._import_main_module()
+        assert res is m
+        assert os.getenv("MYJOB_SKIP_BG_WORKERS") is None
+

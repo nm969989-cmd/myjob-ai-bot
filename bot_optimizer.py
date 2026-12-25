@@ -514,6 +514,33 @@ def record_learned_qa(question: str, answer: str, qa_memory_file: str = "qa_memo
         print(f"[RAG Memory] Error recording learned Q&A: {e}")
     return False
 
+def _profile_answer_for_question(q_lower: str, profile: dict) -> str:
+    """Return a profile-derived answer for profile-dependent screening questions.
+
+    Prevents stale hardcoded entries in qa_memory.json (e.g. 8.2 CGPA / IT degree /
+    4.5 LPA) from contradicting profile.json. Returns "" when not applicable.
+    """
+    if not isinstance(profile, dict) or not profile:
+        return ""
+    if re.search(r'\b(?:expected\s*ctc|expected\s*salary|salary\s*expectation|compensation\s*expectation|desired\s*salary|expected\s*pay)\b', q_lower):
+        return str(profile.get("expected_salary") or profile.get("expected_ctc") or "").strip()
+    if re.search(r'\b(?:current\s*ctc|current\s*salary|current\s*fixed|present\s*salary)\b', q_lower):
+        val = str(profile.get("current_salary") or "").strip()
+        exp = str(profile.get("experience_years") or "").lower()
+        if "fresher" in exp or val.startswith("₹0") or val.startswith("0"):
+            return "0"
+        return val
+    if re.search(r'\b(?:cgpa|gpa|aggregate|percentage|grade\s*point)\b', q_lower):
+        return str(profile.get("cgpa") or profile.get("gpa") or "").strip()
+    if re.search(r'\b(?:highest\s*(?:education|qualification|degree)|highest\s*educational|educational\s*qualification|degree|qualification)\b', q_lower):
+        return str(profile.get("degree") or profile.get("qualification") or "").strip()
+    if re.search(r'\b(?:year\s*of\s*(?:passing|graduation)|graduation\s*year|passout\s*batch|passing\s*out\s*year)\b', q_lower):
+        raw = str(profile.get("graduation_year") or profile.get("batch") or "").strip()
+        m = re.search(r'\b(20\d{2})\b', raw)
+        return m.group(1) if m else raw
+    return ""
+
+
 def apply_rag_memory_fallback(page, qa_memory: dict = None, profile: dict = None) -> list:
     """
     Evaluates form fields via comprehensive DOM inspection.
@@ -659,6 +686,12 @@ def apply_rag_memory_fallback(page, qa_memory: dict = None, profile: dict = None
                 if ratio > best_ratio:
                     best_ratio = ratio
                     best_match_answer = mem_a
+
+        # 2b. Profile.json wins over stale QA memory for profile-dependent answers
+        _prof_ans = _profile_answer_for_question(q_lower, profile)
+        if _prof_ans:
+            best_match_answer = _prof_ans
+            best_ratio = max(best_ratio, 0.95)
 
         # 3. Apply answer if confidence > 65%
         if best_ratio >= 0.65 and best_match_answer:

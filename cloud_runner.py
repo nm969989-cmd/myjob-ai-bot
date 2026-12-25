@@ -23,6 +23,24 @@ MAX_EXECUTION_SECONDS = 25 * 60
 # stray local .env file, otherwise a developer's checkout silently shadows prod.
 load_dotenv(override=False)
 
+
+def _import_main_module():
+    """Import main without spawning background apply/retry/ATS worker threads.
+
+    The flag is scoped strictly to main's one-time module import and then restored
+    so callers (and test suites) never inherit MYJOB_SKIP_BG_WORKERS.
+    """
+    prev = os.environ.get("MYJOB_SKIP_BG_WORKERS")
+    os.environ["MYJOB_SKIP_BG_WORKERS"] = "1"
+    try:
+        import main
+        return main
+    finally:
+        if prev is None:
+            os.environ.pop("MYJOB_SKIP_BG_WORKERS", None)
+        else:
+            os.environ["MYJOB_SKIP_BG_WORKERS"] = prev
+
 # Ensure UTF-8 output
 if sys.platform == "win32":
     try:
@@ -106,7 +124,8 @@ def run_cloud():
     # Channels follow the priority search; reserve runway for radar and reporting.
     print("\n📢 [1/3] Scraping Telegram Channels & Extracting Direct Links...")
     try:
-        from main import scrape_single_channel, load_applied_jobs, TARGET_CHANNELS
+        _m = _import_main_module()
+        scrape_single_channel, load_applied_jobs, TARGET_CHANNELS = _m.scrape_single_channel, _m.load_applied_jobs, _m.TARGET_CHANNELS
 
         applied_jobs = load_applied_jobs()
         priority_channels = ["KickCharm", "OffCampusJobs4u", "Freshershunt", "fresheroffcampus", "JobSkull", "Foundthejob", "chennaijobsofficial", "tech_jobs_india", "freshersvoice", "engineering_jobs_india", "placementjobs", "DailyJobs4You", "jobopenings_india"]
@@ -150,7 +169,8 @@ def run_cloud():
             stage_notes.append("Radar skipped (time budget)")
             print("⏱️ Less than 2.5 min of budget left — skipping radar this cycle.")
         else:
-            from main import load_applied_jobs, save_applied_job, load_profile
+            _m = _import_main_module()
+            load_applied_jobs, save_applied_job, load_profile = _m.load_applied_jobs, _m.save_applied_job, _m.load_profile
             from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
             import html
             import urllib.parse
@@ -181,8 +201,8 @@ def run_cloud():
                         continue
 
                     try:
-                        import main
-                        unwrapped = main.bypass_blog_redirect(j_link)
+                        _m = _import_main_module()
+                        unwrapped = _m.bypass_blog_redirect(j_link)
                         if unwrapped:
                             j_link = unwrapped
                     except Exception:

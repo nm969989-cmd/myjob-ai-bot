@@ -630,6 +630,11 @@ def _start_background_workers():
     global _BG_WORKERS_STARTED
     if _BG_WORKERS_STARTED:
         return
+    if os.getenv("MYJOB_SKIP_BG_WORKERS", "").strip().lower() in ("1", "true", "yes"):
+        # cloud_runner.py imports main helpers for scraping only; never spawn
+        # browser apply / retry / ATS-feed workers inside a channel-scanning job.
+        print("[Workers] Skipping background apply/retry/ATS workers (MYJOB_SKIP_BG_WORKERS set).")
+        return
     _BG_WORKERS_STARTED = True
     threading.Thread(target=application_worker, daemon=True, name="Application Worker").start()
     if retry_fallback.env_flag("RETRY_WORKER_AUTOSTART", True):
