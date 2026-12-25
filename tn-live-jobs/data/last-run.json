@@ -1,10 +1,10 @@
 {
   "status": "ok",
-  "started_at": "2026-12-25T04:55:29.811Z",
-  "finished_at": "2026-12-25T04:58:59.380Z",
-  "duration_seconds": 88,
-  "validate_seconds": 121,
-  "trigger": "GitHub Actions (push)",
+  "started_at": "2026-12-25T12:29:23.186Z",
+  "finished_at": "2026-12-25T12:32:17.533Z",
+  "duration_seconds": 74,
+  "validate_seconds": 101,
+  "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
     "fresher",
@@ -59,27 +59,27 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 90,
-  "new_jobs": 18,
-  "removed_jobs": 18,
+  "verified_jobs": 83,
+  "new_jobs": 20,
+  "removed_jobs": 20,
   "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 90,
+    "live": 83,
     "loginRequired": 1,
-    "dead": 28,
+    "dead": 30,
     "noSignal": 1,
     "redirected": 0,
     "documents": 19,
-    "unreachable": 30
+    "unreachable": 35
   },
   "source_status": [
     {
       "id": "astrazeneca.com",
       "label": "astrazeneca.com",
       "tier": 1,
-      "status": "unreachable",
-      "detail": "HTTP 429 for https://astrazeneca.wd3.myworkdayjobs.com/wday/cxs/astrazeneca/Careers/jobs"
+      "status": "ok",
+      "detail": "13 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "169 job(s) from 12 search request(s)"
+      "detail": "41 job(s) from 6 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -344,11 +344,11 @@
   "per_source": {
     "govt-tn": 19,
     "company-careers": 3,
-    "tech-ats": 45,
+    "tech-ats": 58,
     "naukri": 170,
     "apna": 151,
     "indeed": 0,
-    "linkedin": 169
+    "linkedin": 41
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 190
+  "dropped_records": 142
 }
