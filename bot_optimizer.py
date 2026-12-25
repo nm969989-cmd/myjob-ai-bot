@@ -3262,13 +3262,15 @@ def fetch_jobspy_live_search(query: str, location: str = "Tamil Nadu, India", li
     if not query or not str(query).strip():
         return []
     try:
-        from jobspy import scrape_jobs
+        from jobspy_guard import scrape_jobs_with_guard as scrape_jobs
+        from jobspy import scrape_jobs as _ensure_jobspy  # noqa: F401
     except ImportError:
         return []
 
     try:
         import math
-        # Prioritize LinkedIn and Indeed for sub-2s execution and guaranteed ATS links
+        # Prioritize LinkedIn and Indeed for sub-2s execution and guaranteed ATS links.
+        # scrape_jobs_with_guard drops LinkedIn automatically during a 429 cooldown.
         sites = ["linkedin", "indeed"]
         df = scrape_jobs(
             site_name=sites,

@@ -5963,7 +5963,11 @@ def api_miniapp_jobs():
                         except Exception:
                             pass
                         notes = row[4] if len(row) > 4 else ""
-                        if url_str in seen_urls or not url_str.startswith("http") or is_social_or_promo_link(url_str):
+                        norm_status = app_tracker.normalize_status(status_str)
+                        if norm_status in ("skipped", "failed") and str(status_str).strip().lower() not in ("alerted", "alerted to user (direct apply)"):
+                            # Never surface skipped/failed audit rows as open jobs in the miniapp.
+                            continue
+                        if url_str in seen_urls or not app_tracker.is_plausible_job_url(url_str) or is_social_or_promo_link(url_str):
                             continue
                         seen_urls.add(url_str)
 

@@ -1210,7 +1210,7 @@ def scrape_linkedin_indeed():
     print("[Radar] Scanning Multi-Portal via JobSpy (Indeed India + Google Jobs + LinkedIn)...")
     jobs_found = []
     try:
-        from jobspy import scrape_jobs
+        from jobspy_guard import scrape_jobs_with_guard as scrape_jobs
         queries = [
             ("software engineer fresher", "Chennai, Tamil Nadu, India"),
             ("python developer fresher", "Chennai, Tamil Nadu, India"),
@@ -1535,7 +1535,7 @@ def scrape_jobspy():
     jobs_found = []
 
     try:
-        from jobspy import scrape_jobs
+        from jobspy_guard import scrape_jobs_with_guard as scrape_jobs
     except ImportError:
         print("  [JobSpy] python-jobspy not installed. Run: pip install python-jobspy")
         return []

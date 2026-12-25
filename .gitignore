@@ -25,6 +25,7 @@ applied_jobs.json
 applied_jobs_log.csv
 qa_memory.json
 custom_channels.json
+jobspy_linkedin_cooldown.json
 *.tmp
 !national_drives.json
 !walkin_drives.json

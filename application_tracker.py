@@ -274,6 +274,30 @@ def _load(path=None):
 # CSV migration (read-only: never edits the CSV)
 # ---------------------------------------------------------------------------
 
+# Hosts that are never a job posting and only ever entered legacy CSV logs via
+# noisy social-channel links or mis-parsed text tokens (e.g. "http://B.Tech/").
+_NON_JOB_HOSTS = frozenset({
+    "telegram.me", "t.me", "telegram.org", "policies.google.com",
+    "b.tech", "m.tech", "whatsapp.com", "wa.me", "youtube.com", "www.youtube.com",
+    "youtu.be", "facebook.com", "www.facebook.com", "instagram.com", "www.instagram.com",
+})
+
+
+def is_plausible_job_url(url) -> bool:
+    """True when ``url`` is an http(s) link to a real hostname, not a promo/social page."""
+    try:
+        p = urlsplit(str(url or "").strip())
+        host = (p.hostname or "").lower()
+    except Exception:
+        return False
+    if p.scheme not in ("http", "https") or not host:
+        return False
+    if host in _NON_JOB_HOSTS:
+        return False
+    # Require a dotted hostname or an IP address (rejects bare tokens like 'http://apply/').
+    return "." in host or re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", host) is not None
+
+
 def _parse_csv_status(status_raw, notes):
     s = str(status_raw or "").lower()
     if "interview" in s:
@@ -344,7 +368,7 @@ def _sync_rows_into(store, csv_path):
         if len(row) <= max(url_i, status_i):
             continue
         url = str(row[url_i] or "").strip()
-        if not url.startswith(("http://", "https://")):
+        if not is_plausible_job_url(url):
             continue
         title = str(row[title_i] or "").strip()[:200]
         notes = str(row[notes_i] or "").strip()[:500] if len(row) > notes_i else ""
@@ -385,6 +409,71 @@ def _sync_rows_into(store, csv_path):
         if "followed up" in notes.lower():
             _mark_all_follow_ups(rec, applied_at)
     return imported
+
+
+def prune_legacy_csv_rows(csv_path=None, archive_path=None):
+    """Clean legacy false-application rows out of the audit CSV (reversible).
+
+    1. Reclassifies rows marked ``Applied`` with an ``Alerted to user...`` note to
+       ``Alerted`` (channel alerts were never applications).
+    2. Moves rows with ``Status == Applied`` and bare ``Followed Up`` notes (legacy
+       bulk imports that included social/promo URLs and junk hosts) plus any rows
+       with implausible job URLs into ``archive_path`` (if given), so the live CSV
+       and ``sync_from_csv`` never see them again.
+
+    Returns ``(reclassified, quarantined, kept)``.
+    """
+    csv_path = csv_path or os.path.join(os.getcwd(), CSV_FILE)
+    with open(csv_path, newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    if not rows:
+        return 0, 0, 0
+    header, data_rows = rows[0], rows[1:]
+
+    def col(*names):
+        lowered = [str(c or "").strip().lower() for c in header]
+        for n in names:
+            if n in lowered:
+                return lowered.index(n)
+        return None
+
+    url_i = col("url", "link")
+    status_i = col("status")
+    notes_i = col("notes", "note", "reason")
+    url_i = 2 if url_i is None else url_i
+    status_i = 3 if status_i is None else status_i
+    notes_i = 4 if notes_i is None else notes_i
+
+    kept, quarantined_rows = [], []
+    reclassified = 0
+    for row in data_rows:
+        status = row[status_i].strip() if len(row) > status_i else ""
+        notes = row[notes_i].strip() if len(row) > notes_i else ""
+        url = row[url_i].strip() if len(row) > url_i else ""
+        if status.lower() == "applied" and notes.lower().startswith("alerted to user"):
+            row = list(row)
+            row[status_i] = "Alerted"
+            reclassified += 1
+        legacy_follow_up_only = status.lower() == "applied" and notes.lower() == "followed up"
+        if legacy_follow_up_only or not is_plausible_job_url(url):
+            quarantined_rows.append(row)
+            continue
+        kept.append(row)
+
+    if archive_path and quarantined_rows:
+        os.makedirs(os.path.dirname(os.path.abspath(archive_path)), exist_ok=True)
+        with open(archive_path, "w", newline="", encoding="utf-8") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(header)
+            writer.writerows(quarantined_rows)
+
+    tmp = f"{csv_path}.{os.getpid()}.prune.tmp"
+    with open(tmp, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(header)
+        writer.writerows(kept)
+    os.replace(tmp, csv_path)
+    return reclassified, len(quarantined_rows), len(kept)
 
 
 def sync_from_csv(csv_path=None, path=None):

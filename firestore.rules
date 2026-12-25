@@ -6,13 +6,42 @@ service cloud.firestore {
       return id is string && id.size() > 0 && id.size() <= 128;
     }
 
+    // Optional string field check: absent or bounded string.
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // Matches exactly the 17 fields written by services/linkedin_scraper.js.
+    function hasAllowedKeys(data) {
+      return data.keys().hasOnly([
+        'title', 'company', 'location', 'city', 'state', 'apply_url', 'link',
+        'posted_date', 'source', 'verified', 'scraped_at', 'skills',
+        'employment_type', 'experience', 'batch', 'salary', 'jobId'
+      ]);
+    }
+
     function isValidLinkedInJob(data) {
-      return data.keys().hasAll(['title', 'company', 'location', 'apply_url', 'source']) &&
-             data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
-             data.company is string && data.company.size() > 0 && data.company.size() <= 200 &&
-             data.location is string && data.location.size() > 0 && data.location.size() <= 200 &&
-             data.apply_url is string && data.apply_url.size() > 0 && data.apply_url.size() <= 1000 &&
-             data.source is string && data.source.size() <= 100;
+      return hasAllowedKeys(data)
+             && data.keys().hasAll(['title', 'company', 'location', 'apply_url', 'source'])
+             && data.title is string && data.title.size() > 0 && data.title.size() <= 300
+             && data.company is string && data.company.size() > 0 && data.company.size() <= 200
+             && data.location is string && data.location.size() > 0 && data.location.size() <= 200
+             && data.apply_url is string && data.apply_url.size() > 0 && data.apply_url.size() <= 1000
+             && data.apply_url.matches('^https?://[^\\s]+$')
+             && data.source is string && data.source.size() > 0 && data.source.size() <= 100
+             && isOptString(data, 'link', 1000)
+             && (!('link' in data) || data.link == '' || data.link.matches('^https?://[^\\s]+$'))
+             && isOptString(data, 'city', 100)
+             && isOptString(data, 'state', 100)
+             && isOptString(data, 'posted_date', 80)
+             && isOptString(data, 'scraped_at', 80)
+             && isOptString(data, 'employment_type', 80)
+             && isOptString(data, 'experience', 120)
+             && isOptString(data, 'batch', 120)
+             && isOptString(data, 'salary', 200)
+             && isOptString(data, 'jobId', 128)
+             && (!('verified' in data) || data.verified is bool)
+             && (!('skills' in data) || (data.skills is list && data.skills.size() <= 25));
     }
 
     // Default deny for all unspecified collections
@@ -20,7 +49,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Publicly accessible Tamil Nadu LinkedIn job listings
+    // Publicly readable Tamil Nadu LinkedIn job listings. Writes remain open to
+    // the client-side scraper (services/linkedin_scraper.js uses unauthenticated
+    // Firebase Web SDK), so schema, URL scheme, field whitelist, and payload size
+    // are strictly constrained here. Harden further with Firebase Auth if added.
     match /linkedin_jobs/{jobId} {
       allow read: if true;
       allow create, update: if isValidId(jobId) && isValidLinkedInJob(request.resource.data);

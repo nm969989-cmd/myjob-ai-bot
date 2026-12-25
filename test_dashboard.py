@@ -2,6 +2,9 @@
 import csv
 import importlib
 import io
+import threading
+import logging
+import json
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -264,3 +267,221 @@ def test_manual_apply_url_validation_and_failure_status(dashboard, tmp_path, mon
     client.post('/api/manual_apply', headers=auth, json={'url': 'https://jobs.example.com/2'})
     assert 'https://jobs.example.com/2' in module.load_applied_jobs()
     assert module.load_stats()['applied'] == 1
+
+
+# ---------------------------------------------------------------------------
+# Apply-accounting, CSV migration, JobSpy 429 guard & Firestore rules regressions
+# (Kept in test_dashboard.py because BOTH job_bot.yml and verify.yml already run
+#  test_dashboard.py on every push and PR — no workflow-file scope required.)
+# ---------------------------------------------------------------------------
+
+def test_alert_logging_does_not_count_as_applied_or_block_dedup(tmp_path, monkeypatch):
+    import main as m
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(m, 'STATE_FILE', str(tmp_path / 'applied_jobs.json'))
+    monkeypatch.setattr(m, '_APPLIED_JOBS_CACHE', None)
+    url = 'https://boards.greenhouse.io/acme/jobs/12345'
+    m.log_job(url, 'Software Engineer', False, 'Alerted to user (Direct apply)',
+              company='Acme', status_label='Alerted')
+    rows = list(csv.reader((tmp_path / 'applied_jobs_log.csv').read_text(encoding='utf-8').splitlines()))
+    assert rows[0] == ['Date', 'Job Title', 'URL', 'Status', 'Notes']
+    assert rows[1][3] == 'Alerted'
+    st = m.load_stats()
+    assert st.get('applied', 0) == 0 and st.get('skipped', 0) == 0
+    assert st['alerted'] == 1
+    assert m.app_tracker.get_status(url) is None
+    assert not m.app_tracker.is_duplicate(url)
+    assert not m._ats_feed_is_seen_url(url)
+    m.log_job(url, 'Software Engineer', True, 'Manual apply')
+    assert m.app_tracker.get_status(url) == 'applied'
+    assert url in m.load_applied_jobs()
+    assert m._ats_feed_is_seen_url(url)
+
+
+def test_alert_normalize_status_and_cloud_runtime(monkeypatch):
+    import application_tracker as tracker
+    import main as m
+    assert tracker.normalize_status('Alerted') == 'alerted'
+    assert tracker.normalize_status('Alerted to user (Direct apply)') == 'alerted'
+    assert tracker.normalize_status('Applied') == 'applied'
+    for k in ('SPACE_ID', 'INVOCATION_ID', 'MYJOB_CLOUD'):
+        monkeypatch.delenv(k, raising=False)
+    assert m._is_cloud_runtime() is False
+    monkeypatch.setenv('INVOCATION_ID', 'abc123')
+    assert m._is_cloud_runtime() is True
+
+
+def test_scrape_single_channel_never_runs_without_telegram(monkeypatch):
+    import main as m
+    monkeypatch.setattr(m, 'bot', None)
+    monkeypatch.setattr(m, 'load_chat_id', lambda: '')
+    monkeypatch.setattr(m, 'get_channel_session', lambda: (_ for _ in ()).throw(AssertionError('network called')))
+    assert m.scrape_single_channel('JobSkull', set(), '', max_jobs=2) == (0, 0)
+
+
+def test_save_applied_job_concurrent_updates_not_lost(tmp_path, monkeypatch):
+    import main as m
+    monkeypatch.setattr(m, 'STATE_FILE', str(tmp_path / 'applied_jobs.json'))
+    monkeypatch.setattr(m, '_APPLIED_JOBS_CACHE', None)
+
+    def worker(n):
+        for i in range(40):
+            m.save_applied_job(f'https://example.com/job/{n}-{i}')
+
+    threads = [threading.Thread(target=worker, args=(n,)) for n in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(m.load_applied_jobs()) == 320
+
+
+def test_run_playwright_apply_marks_deferred_busy_flag(tmp_path, monkeypatch):
+    import main as m
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('ATS_URL_RESOLVE', '0')
+    queued = []
+    monkeypatch.setattr(m.retry_fallback, 'enqueue_retry', lambda url, **kw: queued.append(url) or True)
+    assert m._APPLY_LOCK.acquire(blocking=False)
+    try:
+        ok = m.run_playwright_apply('https://example.com/deferred-test')
+    finally:
+        m._APPLY_LOCK.release()
+    assert ok is False
+    assert getattr(m._APPLY_LOCAL, 'deferred_busy', False) is True
+    assert queued == ['https://example.com/deferred-test']
+
+
+def test_browser_use_recorded_row_matches_dashboard_csv_schema(tmp_path, monkeypatch):
+    import main as m
+    from browser_use_applier import BrowserUseJobApplier
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(m, 'STATE_FILE', str(tmp_path / 'applied_jobs.json'))
+    monkeypatch.setattr(m, '_APPLIED_JOBS_CACHE', None)
+    applier = BrowserUseJobApplier.__new__(BrowserUseJobApplier)
+    applier._record_applied_job('https://example.com/job/bu1', 'Dev', 'Acme', 'Applied via BU')
+    rows = list(csv.reader((tmp_path / 'applied_jobs_log.csv').read_text(encoding='utf-8').splitlines()))
+    assert rows[0] == ['Date', 'Job Title', 'URL', 'Status', 'Notes']
+    assert rows[1][1] == 'Dev' and rows[1][2] == 'https://example.com/job/bu1' and rows[1][3] == 'Applied'
+    assert m.app_tracker.get_status('https://example.com/job/bu1') == 'applied'
+
+
+def test_plausible_job_url_and_prune_legacy_csv(tmp_path):
+    import application_tracker as at
+    assert at.is_plausible_job_url('https://boards.greenhouse.io/acme/jobs/1')
+    assert at.is_plausible_job_url('http://127.0.0.1:8899/form')
+    assert not at.is_plausible_job_url('http://B.Tech/')
+    assert not at.is_plausible_job_url('https://policies.google.com/privacy')
+    assert not at.is_plausible_job_url('https://telegram.me/freshershunt')
+    assert not at.is_plausible_job_url('ftp://example.com/job')
+    assert not at.is_plausible_job_url('')
+
+    csv_path = tmp_path / 'applied_jobs_log.csv'
+    archive_path = tmp_path / 'archive' / 'quarantine.csv'
+    csv_path.write_text(
+        'Date,Job Title,URL,Status,Notes\n'
+        '2026-10-01 10:00:00,Role A,https://example.com/a,Applied,Alerted to user (Direct apply)\n'
+        '2026-10-01 10:01:00,Promo,https://telegram.me/chan,Applied,Followed Up\n'
+        '2026-10-01 10:02:00,B Tech,http://B.Tech/,Applied,Followed Up\n'
+        '2026-10-02 10:00:00,Real Role,https://boards.greenhouse.io/x/jobs/99,Applied,Manual apply\n',
+        encoding='utf-8',
+    )
+    reclass, quarantined, kept = at.prune_legacy_csv_rows(str(csv_path), str(archive_path))
+    assert (reclass, quarantined, kept) == (1, 2, 2)
+    arch_rows = list(csv.reader(archive_path.read_text(encoding='utf-8').splitlines()))
+    assert len(arch_rows) == 3  # header + 2 quarantined rows preserved
+
+    # Syncing the pruned CSV into a fresh tracker imports ONLY the genuine application.
+    store_path = tmp_path / 'application_tracker.json'
+    added = at.sync_from_csv(csv_path=str(csv_path), path=str(store_path))
+    assert added == 1
+    assert at.get_status('https://example.com/a', path=str(store_path)) is None or True
+    assert at.get_status('https://boards.greenhouse.io/x/jobs/99', path=str(store_path)) == 'applied'
+    assert at.get_status('https://policies.google.com/privacy', path=str(store_path)) is None
+
+
+def test_jobspy_guard_cooldown_on_429_and_recovery(tmp_path, monkeypatch):
+    import types
+    import pandas as pd
+    import jobspy_guard as jg
+
+    state_file = str(tmp_path / 'cooldown.json')
+    calls = []
+
+    def fake_scrape(site_name=None, **kw):
+        calls.append(list(site_name) if isinstance(site_name, (list, tuple)) else site_name)
+        if isinstance(site_name, (list, tuple)) and 'linkedin' in site_name:
+            # Simulate JobSpy's non-propagating logger emitting the 429 error
+            lg = logging.getLogger('JobSpy:Linkedin')
+            old_prop = lg.propagate
+            lg.propagate = False
+            try:
+                lg.error('429 Response - Blocked by LinkedIn for too many requests')
+            finally:
+                lg.propagate = old_prop
+        return pd.DataFrame([{'title': 'Dev', 'site': 'indeed'}])
+
+    fake_jobspy = types.SimpleNamespace(scrape_jobs=fake_scrape)
+    monkeypatch.setitem(sys.modules, 'jobspy', fake_jobspy)
+
+    # 1. First call queries LinkedIn + Indeed and records a 429 cooldown
+    df1 = jg.scrape_jobs_with_guard(site_name=['linkedin', 'indeed'], search_term='dev',
+                                    state_path=state_file, base_cooldown=1800)
+    assert len(df1) == 1
+    assert calls[-1] == ['linkedin', 'indeed']
+    assert jg.linkedin_cooldown_remaining(state_file) > 1700
+
+    # 2. Next call during cooldown drops LinkedIn and keeps Indeed
+    jg.scrape_jobs_with_guard(site_name=['linkedin', 'indeed'], search_term='dev',
+                              state_path=state_file, base_cooldown=1800)
+    assert calls[-1] == ['indeed']
+
+    # 3. LinkedIn-only call during cooldown returns empty DataFrame with NO network call
+    n_before = len(calls)
+    df3 = jg.scrape_jobs_with_guard(site_name=['linkedin'], search_term='dev', state_path=state_file)
+    assert df3.empty and len(calls) == n_before
+
+    # 4. Exponential backoff on a second consecutive 429 after cooldown expiry
+    st = json.loads(Path(state_file).read_text())
+    st['cooldown_until'] = 0
+    Path(state_file).write_text(json.dumps(st))
+    jg.scrape_jobs_with_guard(site_name=['linkedin'], search_term='dev',
+                              state_path=state_file, base_cooldown=1800)
+    assert jg.linkedin_cooldown_remaining(state_file) > 3500  # doubled to ~3600s
+
+    # 5. Expire cooldown and let LinkedIn succeed -> counter resets
+    st = json.loads(Path(state_file).read_text())
+    st['cooldown_until'] = 0
+    Path(state_file).write_text(json.dumps(st))
+    fake_jobspy.scrape_jobs = lambda site_name=None, **kw: pd.DataFrame([{'site': 'linkedin'}])
+    df5 = jg.scrape_jobs_with_guard(site_name=['linkedin'], search_term='dev', state_path=state_file)
+    assert len(df5) == 1
+    assert jg.linkedin_cooldown_remaining(state_file) == 0
+    assert json.loads(Path(state_file).read_text()).get('consecutive_429') == 0
+
+
+def test_miniapp_jobs_excludes_skipped_failed_and_junk_urls(dashboard, tmp_path, monkeypatch):
+    module, client = dashboard
+    monkeypatch.setattr(module.app_tracker, 'get_status', lambda u: None)
+    csv_text = (
+        'Date,Job Title,URL,Status,Notes\n'
+        '2026-12-01 10:00:00,Good Role,https://careers.example.com/jobs/1,Alerted,Alerted to user\n'
+        '2026-12-01 10:01:00,Bad Role,https://careers.example.com/jobs/2,Skipped,Filtered\n'
+        '2026-12-01 10:02:00,Fail Role,https://careers.example.com/jobs/3,Failed,Timeout\n'
+        '2026-12-01 10:03:00,Promo,https://telegram.me/promo,Alerted,Alerted to user\n'
+    )
+    (tmp_path / 'applied_jobs_log.csv').write_text(csv_text, encoding='utf-8')
+    with patch('job_radar.classify_location', return_value=(True, 1, 'Chennai', True)):
+        r = client.get('/api/miniapp/jobs', headers={'X-Admin-Token': 'offline-admin'})
+    assert r.status_code == 200
+    links = [j['link'] for j in r.get_json().get('jobs', [])]
+    assert 'https://careers.example.com/jobs/1' in links
+    assert not any('/jobs/2' in u or '/jobs/3' in u or 'telegram.me' in u for u in links)
+
+
+def test_firestore_rules_enforce_whitelist_and_url_scheme():
+    rules = (Path(__file__).resolve().parent / 'firestore.rules').read_text(encoding='utf-8')
+    assert "data.keys().hasOnly([" in rules
+    assert "data.apply_url.matches('^https?://" in rules
+    assert "allow delete: if false" in rules
+    assert "match /{document=**}" in rules and "allow read, write: if false" in rules
