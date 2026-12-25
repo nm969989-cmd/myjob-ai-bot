@@ -559,3 +559,52 @@ def test_regex_fallback_uses_profile_salary_and_notice_period_not_hardcoded_zero
     assert vals.get("current_ctc") == "₹4.5 LPA"
     assert vals.get("expected_ctc") == "₹8.0 LPA"
     assert vals.get("notice_period") == "30 Days"
+
+
+def test_proof_store_records_prunes_and_links_dashboard(tmp_path, monkeypatch):
+    import proof_store
+    from PIL import Image
+    monkeypatch.chdir(tmp_path)
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    # Record 205 entries with cap 200 via prune_screenshots
+    for i in range(5):
+        p = src_dir / f"s{i}.png"
+        Image.new("RGB", (4, 4), (i, 0, 0)).save(p)
+        fname = proof_store.record_screenshot(f"https://example.com/job/{i}", str(p), "applied")
+        assert fname and fname.endswith(".png")
+    assert proof_store.get_screenshot_url_for("https://example.com/job/0").startswith("/screenshots/applied_")
+    removed = proof_store.prune_screenshots(2)
+    assert removed == 3
+    assert proof_store.get_screenshot_url_for("https://example.com/job/0") is None
+    assert proof_store.get_screenshot_url_for("https://example.com/job/4") is not None
+    # Missing src or bad url is a safe no-op
+    assert proof_store.record_screenshot("https://example.com/x", str(tmp_path / "missing.png")) is None
+    # Tampered map with traversal filename never produces a link
+    data = json.loads(Path("proof_screenshots.json").read_text())
+    data["https://evil.example/1"] = {"file": "../../etc/passwd.png", "ts": 1}
+    Path("proof_screenshots.json").write_text(json.dumps(data))
+    assert proof_store.get_screenshot_url_for("https://evil.example/1") is None
+
+
+def test_dashboard_renders_proof_button_when_map_has_entry(dashboard, monkeypatch):
+    import proof_store
+    from PIL import Image
+    module, client = dashboard
+    Image.new("RGB", (4, 4), (10, 20, 30)).save("proof_src.png")
+    monkeypatch.setattr(module.app_tracker, "get_status", lambda u: "")
+    with open("applied_jobs_log.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["date", "title", "url", "status", "notes"])
+        w.writerow(["2026-12-25 10:00:00", "Dev Role", "https://careers.example.com/ok1", "Applied", "Manual apply"])
+        w.writerow(["2026-12-25 10:01:00", "Other Role", "https://careers.example.com/no1", "Applied", "Manual apply"])
+    proof_store.record_screenshot("https://careers.example.com/ok1", "proof_src.png")
+    r = client.get("/?token=offline-admin")
+    assert r.status_code == 200
+    body = r.get_data(as_text=True)
+    assert "openAdminFile" in body
+    assert "data-proof=" in body
+    fname = proof_store.get_screenshot_filename("https://careers.example.com/ok1")
+    img_resp = client.get(f"/screenshots/{fname}", headers={"X-Admin-Token": "offline-admin"})
+    assert img_resp.status_code == 200
+    assert img_resp.data[:4] == b"\x89PNG"

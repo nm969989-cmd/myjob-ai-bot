@@ -4044,6 +4044,13 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
             try:
                 page.screenshot(path=success_screenshot_path)
             except: pass
+            try:
+                import proof_store
+                proof_store.record_screenshot(job_url, success_screenshot_path, "applied")
+                if apply_url and apply_url != job_url:
+                    proof_store.record_screenshot(apply_url, success_screenshot_path, "applied")
+            except Exception as _ps_ok_err:
+                print(f"[Proof] Screenshot bookkeeping skipped: {_ps_ok_err}")
             
             # Gather all info first, then send as one beautiful report
             
@@ -4288,6 +4295,11 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
             try:
                 err_path = os.path.join(locals().get("_shot_dir") or "screenshots", "error_screenshot.png")
                 page.screenshot(path=err_path)
+                try:
+                    import proof_store
+                    proof_store.record_screenshot(job_url, err_path, "failed")
+                except Exception:
+                    pass
                 if bot and active_chat_id:
                     with open(err_path, "rb") as photo:
                         bot.send_photo(active_chat_id, photo, caption="📸 *Error Snapshot*")
@@ -5663,7 +5675,7 @@ def api_run_radar():
 @app.route("/screenshots/<filename>")
 def serve_screenshot(filename):
     from flask import send_from_directory
-    return send_from_directory("screenshots", filename)
+    return send_from_directory(os.path.abspath("screenshots"), filename)
 
 @app.route("/api/debug_bot", methods=["GET"])
 def api_debug_bot():
@@ -5828,11 +5840,21 @@ def home():
                 # Scraped titles and saved URLs are untrusted even behind admin auth.
                 from html import escape
                 from urllib.parse import urlsplit
+                proof_badge = ""
+                try:
+                    import proof_store
+                    _ppath = proof_store.get_screenshot_url_for(url)
+                    if _ppath and urlsplit(_ppath).scheme in ("", "http", "https"):
+                        proof_badge = (f'<button type="button" data-proof="{escape(_ppath, quote=True)}" '
+                                       f'onclick="openAdminFile(this.dataset.proof)" title="View proof screenshot" '
+                                       f'class="ml-1 text-xs align-middle">📸</button>')
+                except Exception:
+                    proof_badge = ""
                 url = url if urlsplit(url).scheme in ("http", "https") else "#"
                 url, title, date = escape(url, quote=True), escape(title), escape(date)
                 recent_jobs_html += f'''
                 <tr class="border-b border-white/5 hover:bg-white/5 transition-all">
-                    <td class="py-3 pl-2">{badge}</td>
+                    <td class="py-3 pl-2">{badge}{proof_badge}</td>
                     <td class="py-3 max-w-[200px] truncate"><a href="{url}" target="_blank" class="text-blue-400 hover:text-blue-300 hover:underline">{title}</a></td>
                     <td class="py-3 text-xs text-gray-400">{date}</td>
                     <td class="py-3 text-right pr-2">

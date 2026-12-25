@@ -561,6 +561,18 @@
       logToConsole('Download failed: ' + e.message, 'error');
     }
   }
+  async function openAdminFile(path) {
+    try {
+      const res = await adminFetch(path);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      window.open(objUrl, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(objUrl), 60000);
+    } catch (e) {
+      alert('Screenshot unavailable: ' + e.message);
+    }
+  }
   // Fast 120s countdown with progress bar
   let secs = 120;
   const startSecs = 120;
