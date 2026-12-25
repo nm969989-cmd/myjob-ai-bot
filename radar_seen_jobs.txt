@@ -3482,3 +3482,13 @@ https://www.naukri.com/job-listings-php-developer-colan-infotech-pvt-ltd-vellore
 https://www.naukri.com/job-listings-qa-engineers-authorselvi-vellore-0-to-2-years-260826500075
 https://www.naukri.com/job-listings-react-js-developer-askan-technologies-puducherry-1-to-6-years-081024500684
 https://www.naukri.com/job-listings-senior-software-engineer-redback-systems-solutions-vellore-8-to-13-years-070325502234
+https://www.naukri.com/job-listings-angular-software-developer-tirupati-software-infotech-pvt-ltd-jaipur-0-to-1-years-041226502349
+https://www.arbeitnow.com/jobs/companies/virtual7-gmbh/remote-senior-oracle-data-engineer-karlsruhe-133997
+https://www.arbeitnow.co.uk/jobs/companies/capco/senior-data-engineer-aws-436404
+https://www.arbeitnow.co.uk/jobs/companies/capco/senior-azure-data-engineer-databricks-341061
+https://www.arbeitnow.co.uk/jobs/companies/capco/senior-ai-engineer-1465
+https://www.arbeitnow.co.uk/jobs/companies/capco/principal-data-engineer-aws-86982
+https://www.arbeitnow.co.uk/jobs/companies/capco/principal-backend-developer-java-151197
+https://www.arbeitnow.co.uk/jobs/companies/capco/principal-backend-developer-java-133325
+https://www.arbeitnow.co.uk/jobs/companies/capco/principal-azure-data-engineer-databricks-80652
+https://www.arbeitnow.co.uk/jobs/companies/capco/lead-ai-engineer-482965
