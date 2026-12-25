@@ -2,6 +2,9 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
+import dns from 'dns/promises';
+import net from 'net';
 import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'url';
 import { 
@@ -31,6 +34,69 @@ process.on('unhandledRejection', (reason, promise) => {
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+
+// Fail-closed admin guard for state-changing, PII, proxy, and automation routes.
+// Read-only public listing GETs stay open for the public careers hub.
+const ADMIN_TOKEN = String(process.env.DASHBOARD_TOKEN || '').trim();
+const ADMIN_ONLY_GET_PATHS = new Set([
+  '/api/profile', '/api/proxy_embed', '/api/browser_use/stream',
+]);
+
+function isValidAdminRequest(req) {
+  const bearer = String(req.headers['authorization'] || '').replace(/^Bearer\s+/i, '').trim();
+  const candidate = String(req.headers['x-admin-token'] || bearer || req.query.token || '').trim();
+  if (!candidate || !ADMIN_TOKEN) return false;
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(ADMIN_TOKEN);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+app.use((req, res, next) => {
+  if (req.method === 'OPTIONS') return next();
+  const isApiWrite = req.path.startsWith('/api/') && !['GET', 'HEAD'].includes(req.method);
+  const isSensitiveGet = req.method === 'GET' && ADMIN_ONLY_GET_PATHS.has(req.path);
+  if (!isApiWrite && !isSensitiveGet) return next();
+  if (!ADMIN_TOKEN) {
+    return res.status(503).json({ error: 'admin_disabled', message: 'Set DASHBOARD_TOKEN to enable admin routes.' });
+  }
+  if (!isValidAdminRequest(req)) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  return next();
+});
+
+// SSRF guard for proxy_embed: only public http(s) hosts, no private IPs, no redirects.
+function isPrivateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const p = ip.split('.').map(Number);
+    return p[0] === 0 || p[0] === 10 || p[0] === 127 ||
+      (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
+      (p[0] === 192 && p[1] === 168) || (p[0] === 100 && p[1] >= 64 && p[1] <= 127) ||
+      (p[0] === 198 && (p[1] === 18 || p[1] === 19));
+  }
+  if (net.isIPv6(ip)) {
+    const low = ip.toLowerCase();
+    if (low.startsWith('::ffff:')) return isPrivateIp(low.slice(7));
+    return low === '::1' || low === '::' || low.startsWith('fc') || low.startsWith('fd') ||
+      /^fe[89ab]/.test(low);
+  }
+  return true;
+}
+
+async function assertPublicHttpUrl(raw) {
+  const u = new URL(String(raw));
+  if (!['http:', 'https:'].includes(u.protocol)) throw new Error('Only http(s) URLs allowed');
+  if (u.username || u.password) throw new Error('Credentials in URL not allowed');
+  if (u.hostname.toLowerCase() === 'localhost' || u.hostname.endsWith('.local')) {
+    throw new Error('Local hostnames not allowed');
+  }
+  const records = await dns.lookup(u.hostname, { all: true, verbatim: true });
+  if (!records.length || records.some(r => isPrivateIp(r.address))) {
+    throw new Error('Private or unreachable address');
+  }
+  return u.toString();
+}
 
 // Helper to safely load JSON files
 function readJsonSafe(filePath, fallback = []) {
@@ -559,11 +625,13 @@ app.get('/api/proxy_embed', async (req, res) => {
   }
 
   try {
+    const safeTarget = await assertPublicHttpUrl(targetUrl);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 4000);
 
-    const fetchRes = await fetch(targetUrl, {
+    const fetchRes = await fetch(safeTarget, {
       signal: controller.signal,
+      redirect: 'error',
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
