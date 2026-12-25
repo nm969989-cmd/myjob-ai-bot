@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-25T04:12:19.272Z",
-  "finished_at": "2026-12-25T04:15:10.856Z",
-  "duration_seconds": 68,
-  "validate_seconds": 103,
+  "started_at": "2026-12-25T04:55:29.811Z",
+  "finished_at": "2026-12-25T04:58:59.380Z",
+  "duration_seconds": 88,
+  "validate_seconds": 121,
   "trigger": "GitHub Actions (push)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 119,
-  "new_jobs": 36,
-  "removed_jobs": 36,
+  "verified_jobs": 90,
+  "new_jobs": 18,
+  "removed_jobs": 18,
   "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 119,
+    "live": 90,
     "loginRequired": 1,
-    "dead": 29,
+    "dead": 28,
     "noSignal": 1,
     "redirected": 0,
     "documents": 19,
-    "unreachable": 0
+    "unreachable": 30
   },
   "source_status": [
     {
@@ -197,8 +197,8 @@
       "id": "paypal.com",
       "label": "paypal.com",
       "tier": 1,
-      "status": "unreachable",
-      "detail": "HTTP 429 for https://paypal.wd1.myworkdayjobs.com/wday/cxs/paypal/jobs/jobs"
+      "status": "ok",
+      "detail": "9 opening(s) in Tamil Nadu"
     },
     {
       "id": "bosch.in",
@@ -331,24 +331,24 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "38 job(s) from 5 search request(s)"
+      "detail": "169 job(s) from 12 search request(s)"
     },
     {
       "id": "naukri.com",
       "label": "Naukri.com",
       "tier": 2,
-      "status": "blocked",
-      "detail": "headless browser unavailable in this environment"
+      "status": "ok",
+      "detail": "170 job(s) from 5 search page(s)"
     }
   ],
   "per_source": {
     "govt-tn": 19,
     "company-careers": 3,
-    "tech-ats": 36,
-    "naukri": 88,
+    "tech-ats": 45,
+    "naukri": 170,
     "apna": 151,
     "indeed": 0,
-    "linkedin": 38
+    "linkedin": 169
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 81
+  "dropped_records": 190
 }
