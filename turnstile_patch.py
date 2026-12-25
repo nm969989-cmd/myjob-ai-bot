@@ -33,8 +33,10 @@ EXTENSION_DIR = os.path.join(
 )
 
 # chrome-headless-shell does not implement the CDP Extensions domain even on
-# Chrome 156, so the capability check only needs to log once per process.
-_CDP_UNSUPPORTED = False
+# Chrome 156. Cache only the *hint printing* (to avoid log spam), not the
+# capability itself: a later full-Chromium launch in the same process must still
+# try to load the extension.
+_CDP_HINT_PRINTED = False
 _UNSUPPORTED_HINT = (
     "[Turnstile Patch] Extensions CDP unavailable in this Chromium build "
     "(headless shell); use channel='chromium' for full Chrome-for-Testing."
@@ -43,8 +45,15 @@ _UNSUPPORTED_HINT = (
 
 def reset_cdp_unsupported_cache() -> None:
     """Clear the one-shot capability warning cache (tests / operator overrides)."""
-    global _CDP_UNSUPPORTED
-    _CDP_UNSUPPORTED = False
+    global _CDP_HINT_PRINTED
+    _CDP_HINT_PRINTED = False
+
+
+def _note_unsupported_cdp() -> None:
+    global _CDP_HINT_PRINTED
+    if not _CDP_HINT_PRINTED:
+        _CDP_HINT_PRINTED = True
+        print(_UNSUPPORTED_HINT)
 
 
 def _is_unsupported_cdp_error(exc: Exception) -> bool:
@@ -125,8 +134,7 @@ def launch_with_extension_fallback(playwright, headless=None, **kwargs):
 
 def load_for_playwright_browser(browser) -> bool:
     """Load unpacked extension via browser-level CDP session on a Playwright Browser."""
-    global _CDP_UNSUPPORTED
-    if _CDP_UNSUPPORTED or not is_enabled() or browser is None:
+    if not is_enabled() or browser is None:
         return False
     sess = None
     try:
@@ -135,8 +143,7 @@ def load_for_playwright_browser(browser) -> bool:
         return bool(isinstance(res, dict) and res.get("id"))
     except Exception as e:
         if _is_unsupported_cdp_error(e):
-            _CDP_UNSUPPORTED = True
-            print(_UNSUPPORTED_HINT)
+            _note_unsupported_cdp()
         else:
             print(f"[Turnstile Patch] Playwright extension load skipped: {str(e)[:120]}")
         return False
@@ -166,8 +173,7 @@ def load_for_botasaurus(driver) -> bool:
     ``suppress_origin=True`` so Chrome accepts the handshake without
     ``--remote-allow-origins``. Never raises.
     """
-    global _CDP_UNSUPPORTED
-    if _CDP_UNSUPPORTED or not is_enabled() or driver is None:
+    if not is_enabled() or driver is None:
         return False
     ws = None
     try:
@@ -204,16 +210,14 @@ def load_for_botasaurus(driver) -> bool:
                     return True
                 err_text = str(msg.get("error"))
                 if _is_unsupported_cdp_error(RuntimeError(err_text)):
-                    _CDP_UNSUPPORTED = True
-                    print(_UNSUPPORTED_HINT)
+                    _note_unsupported_cdp()
                 else:
                     print(f"[Turnstile Patch] Botasaurus load error: {err_text[:120]}")
                 return False
         return False
     except Exception as e:
         if _is_unsupported_cdp_error(e):
-            _CDP_UNSUPPORTED = True
-            print(_UNSUPPORTED_HINT)
+            _note_unsupported_cdp()
         else:
             print(f"[Turnstile Patch] Botasaurus extension load skipped: {str(e)[:120]}")
         return False

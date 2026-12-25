@@ -166,7 +166,23 @@ def test_unsupported_extensions_cdp_logs_once(capsys):
     assert "channel='chromium'" in first
     assert turnstile_patch.load_for_playwright_context(ctx) is False
     assert capsys.readouterr().out == ""
-    assert len(calls) == 1
+    # Hint is printed once, but capability is per-browser: a later full-Chromium
+    # launch in the same process must still attempt to load the extension.
+    assert len(calls) == 2
+
+    class FullChromiumBrowser:
+        def new_browser_cdp_session(self):
+            class Sess:
+                def send(self, method, params):
+                    return {"id": "ext-ok"}
+
+                def detach(self):
+                    pass
+
+            return Sess()
+
+    assert turnstile_patch.load_for_playwright_context(
+        SimpleNamespace(browser=FullChromiumBrowser())) is True
 
 
 def test_load_for_botasaurus_uses_browser_websocket(monkeypatch):

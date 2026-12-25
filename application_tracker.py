@@ -1244,6 +1244,11 @@ _ATS_COMPANY_PATTERNS = (
     ("sf", re.compile(r"^([A-Za-z0-9_-]+)\.(?:successfactors\.eu|successfactors\.com)$", re.I), None),
     ("tt", re.compile(r"^([A-Za-z0-9_-]+)\.teamtailor\.com$", re.I), None),
     ("recruitee", re.compile(r"^([A-Za-z0-9_-]+)\.recruitee\.com$", re.I), None),
+    ("workable", re.compile(r"^apply\.workable\.com$", re.I),
+     re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
+    ("bamboohr", re.compile(r"^([A-Za-z0-9_-]+)\.bamboohr\.com$", re.I), None),
+    ("jobvite", re.compile(r"^(?:jobs|careers)\.jobvite\.com$", re.I),
+     re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
     ("gh_sub", re.compile(r"^([A-Za-z0-9_-]+)\.greenhouse\.io$", re.I), None),
 )
 _TWO_PART_TLDS = (".co.in", ".co.uk", ".com.au", ".co.nz", ".org.in", ".net.in", ".com.br")

@@ -20,16 +20,16 @@ Safety & pacing:
     queue entries get real JD text instead of losing JD context.
 
 Env:
-  ATS_FEED_ENABLED=1
+  ATS_FEED_ENABLED=1   (default on; ATS_FEED_AUTOSTART controls worker startup)
   ATS_BOARDS="greenhouse:databricks|anthropic,lever:binance,ashby:linear"
   ATS_BOARDS_FILE=./ats_boards.json   (optional; see ats_boards.example.json)
   ATS_FEED_KEYWORDS="software engineer,developer,backend,frontend,python"  ('*' = all)
   ATS_FEED_EXCLUDE_KEYWORDS="senior,staff,principal,lead,manager,director,head of" ('' = none)
   ATS_FEED_LOCATIONS="india,bengaluru,chennai,remote,..."  (explicit '' = all locations)
   ATS_FEED_MAX_AGE_DAYS=60
-  ATS_FEED_MAX_PER_CYCLE=5
-  ATS_FEED_MAX_PER_BOARD=3
-  ATS_FEED_POLL_MINUTES=30
+  ATS_FEED_MAX_PER_CYCLE=10
+  ATS_FEED_MAX_PER_BOARD=5
+  ATS_FEED_POLL_MINUTES=20
 """
 
 from __future__ import annotations

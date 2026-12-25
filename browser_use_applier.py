@@ -10,15 +10,57 @@ and autonomously submit applications across any ATS or career portal.
 import os
 import sys
 import json
+import base64
+import shutil
 import time
 import asyncio
 import threading
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
 
 RECEIPT_FILE = "applier_receipts.json"
 _RECEIPT_LOCK = threading.RLock()
+
+# Phrases that indicate a genuine submission confirmation vs. a failed/blocked
+# agent run. browser-use may mark history "done" even when the agent could not
+# submit (CAPTCHA, login wall, API error), so an explicit positive signal is
+# required before recording an Applied row.
+_SUBMISSION_CONFIRM_PHRASES = (
+    "submitted", "successfully applied", "application sent", "application complete",
+    "thank you for applying", "applied successfully", "confirmation received",
+)
+_SUBMISSION_FAILURE_PHRASES = (
+    "could not submit", "cannot submit", "failed to submit", "not submitted",
+    "unable to submit", "did not submit", "api key not valid", "blocked by captcha",
+    "captcha required", "sign in required", "login required",
+)
+
+
+@contextmanager
+def receipt_file_lock():
+    """Cross-process advisory lock for applier_receipts.json (POSIX + Windows)."""
+    with _RECEIPT_LOCK:
+        lock_path = f"{RECEIPT_FILE}.lock"
+        fh = None
+        try:
+            if os.name == "posix":
+                import fcntl
+                fh = open(lock_path, "a+")
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            yield
+        finally:
+            if fh is not None:
+                try:
+                    import fcntl
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                except Exception:
+                    pass
+                try:
+                    fh.close()
+                except Exception:
+                    pass
 
 # Ensure UTF-8 output on Windows
 if sys.platform == "win32":
@@ -113,10 +155,29 @@ class BrowserUseJobApplier:
 
         return profile
 
+    @staticmethod
+    def _profile_value(profile: dict, *keys: str, default: str = "Not specified") -> str:
+        """First non-empty profile value across accepted key aliases."""
+        for key in keys:
+            val = profile.get(key)
+            if val is not None and str(val).strip():
+                return str(val).strip()
+        return default
+
     def _build_task_prompt(self, job_url: str, job_title: str = None, company: str = None) -> str:
         """Constructs an exhaustive, clear task prompt for the AI vision agent."""
         p = self.profile
         resume_file = self.resume_path if os.path.exists(self.resume_path) else "resume.pdf"
+        notice = self._profile_value(p, "notice_period", "notice")
+        experience = self._profile_value(p, "experience_years", "experience")
+        current_salary = self._profile_value(p, "current_salary", "current_ctc")
+        expected_salary = self._profile_value(p, "expected_salary", "expected_ctc")
+        work_auth = self._profile_value(p, "work_authorization", "india_work_authorization",
+                                        default="Answer truthfully from the candidate profile; do not assume")
+        visa = self._profile_value(p, "visa_sponsorship", "requires_sponsorship",
+                                   default="Answer truthfully from the candidate profile; do not assume")
+        cgpa = self._profile_value(p, "cgpa", "gpa")
+        degree = self._profile_value(p, "degree", "qualification", "highest_qualification")
 
         if self.dry_run:
             final_step_instructions = (
@@ -155,9 +216,13 @@ Candidate Profile Details:
 - Total Experience: {p.get('experience_years')}
 - Primary Skills: {p.get('skills')}
 - Summary / Cover Letter: {p.get('about')}
-- Notice Period: {p.get('notice_period')}
-- Current CTC / Salary: {p.get('current_salary')}
-- Expected CTC / Salary: {p.get('expected_salary')}
+- Notice Period: {notice}
+- Current CTC / Salary: {current_salary}
+- Expected CTC / Salary: {expected_salary}
+- Degree / Qualification: {degree}
+- CGPA / GPA: {cgpa}
+- Work Authorization: {work_auth}
+- Visa Sponsorship: {visa}
 
 Resume File Path:
 {resume_file}
@@ -173,12 +238,18 @@ Instructions for the Application:
    - LinkedIn and GitHub URLs
 5. When encountering a file upload button or input for 'Resume', 'CV', or 'Curriculum Vitae', upload the resume from:
    {resume_file}
-6. Answer screening questions accurately:
-   - Are you authorized to work in India? -> Yes
-   - Will you now or in the future require visa sponsorship? -> No
-   - Notice period? -> Immediate / 0 days
-   - Years of experience? -> 0 or 1 year (Fresher)
-   - Why do you want to join / describe yourself? -> Provide a concise 2-sentence summary based on the candidate's skills and passion for engineering.
+6. Answer screening questions accurately using ONLY the candidate profile above:
+   - Work authorization / right to work -> {work_auth}
+   - Visa sponsorship -> {visa}
+   - Notice period -> {notice}
+   - Years of experience -> {experience}
+   - Current CTC / salary -> {current_salary}
+   - Expected CTC / salary -> {expected_salary}
+   - Degree / qualification -> {degree}; CGPA / GPA -> {cgpa}
+   - "Why do you want to join / describe yourself?" -> Provide a concise 2-sentence summary based on the candidate's skills and passion for engineering.
+   Never invent or hardcode values that contradict the profile (e.g. do not say
+   "Immediate" or "Fresher" unless the profile says so). If a required answer is
+   absent from the profile, leave it blank or pick the closest neutral option.
 7. Advance through any multi-step forms ('Next', 'Continue', 'Review').
 {final_step_instructions}
 9. Check for the final confirmation message (e.g. 'Application submitted', 'Thank you for applying', or confirmation tick).
@@ -234,10 +305,18 @@ Instructions for the Application:
         available_files = [self.resume_path] if os.path.exists(self.resume_path) else []
 
         step_counter = [0]
+        last_screenshot_b64 = [""]
         async def on_step(state, output, step_idx):
             step_counter[0] += 1
             thought = getattr(output, "current_state", {}).get("thought", "") if hasattr(output, "current_state") else ""
             print(f"  [Step {step_counter[0]}] {thought[:100]}")
+            # Keep the latest browser screenshot as a fallback proof source.
+            try:
+                shot = getattr(state, "screenshot", None)
+                if isinstance(shot, str) and len(shot) > 100:
+                    last_screenshot_b64[0] = shot
+            except Exception:
+                pass
             if step_callback and callable(step_callback):
                 try:
                     await step_callback(step_counter[0], thought)
@@ -263,14 +342,26 @@ Instructions for the Application:
             history = await agent.run(max_steps=18)
             duration = int(time.time() - start_time)
 
+            # Persist the last browser screenshot for F3 proof + Telegram preview.
+            self._save_history_screenshot(history, screenshot_path, last_screenshot_b64[0])
+
             is_done = bool(history.is_done()) if hasattr(history, "is_done") else False
             final_result = history.final_result() if hasattr(history, "final_result") else ""
             result_text = str(final_result).strip() if final_result is not None else ""
-            # browser-use can mark history "done" after repeated API/auth failures
-            # with zero steps and no final result — never treat that as a submission.
-            agent_failed = (step_counter[0] == 0 or not result_text or
-                            "api key not valid" in result_text.lower())
-            confirmed = is_done and not agent_failed and not self.dry_run
+            lower_text = result_text.lower()
+            # browser-use can mark history "done" after repeated API/auth failures,
+            # CAPTCHA walls, or an explicit "could not submit" narrative — require a
+            # real submission confirmation before recording an Applied row.
+            agent_failed = (
+                not result_text
+                or any(p in lower_text for p in _SUBMISSION_FAILURE_PHRASES)
+                or (step_counter[0] == 0 and
+                    not any(p in lower_text for p in _SUBMISSION_CONFIRM_PHRASES))
+            )
+            confirmed = (
+                is_done and not agent_failed and not self.dry_run
+                and any(p in lower_text for p in _SUBMISSION_CONFIRM_PHRASES)
+            )
 
             # A dry run never submitted anything, so it must not be recorded as applied
             # or the dedup list would suppress the real attempt later.
@@ -333,6 +424,50 @@ Instructions for the Application:
         else:
             return loop.run_until_complete(self.apply_async(job_url, job_title, company))
 
+    @staticmethod
+    def _save_history_screenshot(history, dest_path: str, fallback_b64: str = "") -> bool:
+        """Write the last browser screenshot from browser-use history to ``dest_path``.
+
+        Tries ``screenshot_paths()`` first (already on disk), then ``screenshots()``
+        (base64), then the last screenshot captured by the step callback. Never
+        raises; returns True only when a valid PNG was written.
+        """
+        try:
+            os.makedirs(os.path.dirname(os.path.abspath(dest_path)), exist_ok=True)
+            b64 = ""
+            paths = []
+            if history is not None and hasattr(history, "screenshot_paths"):
+                try:
+                    paths = history.screenshot_paths(n_last=1, return_none_if_not_screenshot=False) or []
+                except Exception:
+                    paths = []
+            for p in reversed(paths):
+                if p and os.path.isfile(p):
+                    shutil.copyfile(p, dest_path)
+                    return True
+            if history is not None and hasattr(history, "screenshots"):
+                try:
+                    shots = history.screenshots(n_last=1, return_none_if_not_screenshot=False) or []
+                    for s in reversed(shots):
+                        if isinstance(s, str) and len(s) >= 16:
+                            b64 = s
+                            break
+                except Exception:
+                    pass
+            b64 = b64 or fallback_b64
+            if b64:
+                try:
+                    raw = base64.b64decode(b64)
+                    if raw.startswith(b"\x89PNG"):
+                        with open(dest_path, "wb") as f:
+                            f.write(raw)
+                        return True
+                except Exception:
+                    pass
+        except Exception as e:
+            print(f"[BrowserUseApplier] Could not save screenshot: {str(e)[:120]}")
+        return False
+
     def _record_applied_job(self, url: str, role: str, company: str, note: str):
         """Record a confirmed submission through the single shared accounting funnel.
 
@@ -355,7 +490,7 @@ Instructions for the Application:
                 print(f"[BrowserUseApplier] Error recording applied job: {e}")
                 return
         try:
-            with _RECEIPT_LOCK:
+            with receipt_file_lock():
                 receipts = []
                 if os.path.isfile(RECEIPT_FILE):
                     try:

@@ -252,9 +252,163 @@ def test_ai_retry_honors_global_approval_gate(tmp_path, monkeypatch):
     monkeypatch.setenv("APPLY_APPROVAL_REQUIRED", "1")
     monkeypatch.setenv("APPLY_APPROVAL_TIMEOUT", "2")
     monkeypatch.setattr(bu, "BROWSER_USE_AVAILABLE", True)
+    (tmp_path / "profile.json").write_text(json.dumps({
+        "full_name": "Test Person", "email": "t@example.com", "phone": "+91 9000000000"}))
     called = []
     monkeypatch.setattr(bu.BrowserUseJobApplier, "apply_sync", lambda *a, **kw: called.append(1))
     res = main.run_ai_agent_apply("https://example.com/ai/approval", "Dev", "Example", dry_run=False)
     assert res["status"] == "skipped"
     assert res["submitted"] is False
-    assert called == []
+    assert res.get("approval_skipped") is True
+    # One dry-run preview pass (never submits), then no live pass after skip.
+    assert called == [1]
+
+
+# ---------------------------------------------------------------------------
+# Second-pass audit fixes
+# ---------------------------------------------------------------------------
+
+def test_canonical_company_key_workable_bamboohr_jobvite():
+    assert tracker.canonical_company_key("https://apply.workable.com/acme/jobs/1") == "workable:acme"
+    assert tracker.canonical_company_key("https://apply.workable.com/othercorp/jobs/2") == "workable:othercorp"
+    assert tracker.canonical_company_key("https://acme.bamboohr.com/careers/1") == "bamboohr:acme"
+    assert tracker.canonical_company_key("https://other.bamboohr.com/careers/2") == "bamboohr:other"
+    assert tracker.canonical_company_key("https://jobs.jobvite.com/acme/job/1") == "jobvite:acme"
+    assert tracker.canonical_company_key("https://jobs.jobvite.com/othercorp/job/2") == "jobvite:othercorp"
+
+
+def test_browser_use_prompt_is_profile_driven(tmp_path, monkeypatch):
+    import browser_use_applier as bu
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "profile.json").write_text(json.dumps({
+        "full_name": "Real Candidate", "email": "real@example.com", "phone": "+91 9000000000",
+        "notice_period": "30 Days", "experience_years": "3 Years",
+        "current_salary": "₹4.5 LPA", "expected_salary": "₹8.0 LPA",
+        "cgpa": "8.4", "degree": "B.Tech CS",
+    }))
+    applier = bu.BrowserUseJobApplier(dry_run=False)
+    prompt = applier._build_task_prompt("https://jobs.lever.co/acme/1", "Backend Engineer", "Acme")
+    assert "Immediate / 0 days" not in prompt
+    assert "0 or 1 year (Fresher)" not in prompt
+    assert "30 Days" in prompt
+    assert "3 Years" in prompt
+    assert "₹4.5 LPA" in prompt and "₹8.0 LPA" in prompt
+    assert "8.4" in prompt and "B.Tech CS" in prompt
+
+
+def test_browser_use_saves_history_screenshot(tmp_path):
+    import base64
+    import browser_use_applier as bu
+    png = b"\x89PNG\r\n\x1a\n" + b"fake-image-bytes"
+    dest = tmp_path / "screenshots" / "apply_test.png"
+
+    class FakeHistory:
+        def screenshot_paths(self, n_last=None, return_none_if_not_screenshot=True):
+            return [None]
+
+        def screenshots(self, n_last=None, return_none_if_not_screenshot=True):
+            return [base64.b64encode(png).decode("ascii")]
+
+    assert bu.BrowserUseJobApplier._save_history_screenshot(FakeHistory(), str(dest)) is True
+    assert dest.read_bytes() == png
+    assert bu.BrowserUseJobApplier._save_history_screenshot(None, str(tmp_path / "none.png")) is False
+
+
+@pytest.mark.parametrize("final_result,expected_status", [
+    ("Application submitted successfully. Thank you for applying.", "success"),
+    ("I could not submit because a CAPTCHA blocked the form.", "incomplete"),
+    ("Failed to submit: sign in required.", "incomplete"),
+])
+def test_browser_use_requires_submission_confirmation(tmp_path, monkeypatch, final_result, expected_status):
+    import asyncio
+    import browser_use_applier as bu
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(bu, "BROWSER_USE_AVAILABLE", True)
+
+    class FakeHistory:
+        def is_done(self): return True
+        def final_result(self): return final_result
+        def screenshot_paths(self, **kw): return []
+        def screenshots(self, **kw): return []
+
+    class FakeAgent:
+        def __init__(self, **kwargs): pass
+        async def run(self, **kwargs): return FakeHistory()
+
+    monkeypatch.setattr(bu, "ChatGoogle", lambda **kw: object(), raising=False)
+    monkeypatch.setattr(bu, "Agent", FakeAgent, raising=False)
+    (tmp_path / "profile.json").write_text(json.dumps(
+        {"full_name": "Test Person", "email": "t@example.com", "phone": "+91 9000000000"}))
+    recorded = []
+    applier = bu.BrowserUseJobApplier(dry_run=False)
+    applier.gemini_key = "dummy"
+    monkeypatch.setattr(applier, "_record_applied_job", lambda *a: recorded.append(a))
+    res = asyncio.run(applier.apply_async("https://example.com/j/1", "Dev", "Acme"))
+    assert res["status"] == expected_status
+    assert bool(recorded) is (expected_status == "success")
+
+
+def test_ai_approval_preview_and_lock_released_during_wait(tmp_path, monkeypatch):
+    import main
+    import apply_approval
+    import browser_use_applier as bu
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("COMPANY_CAP_ENABLED", "0")
+    monkeypatch.setenv("APPLY_APPROVAL_REQUIRED", "1")
+    monkeypatch.setenv("APPLY_APPROVAL_AI_PREVIEW", "1")
+    monkeypatch.setattr(bu, "BROWSER_USE_AVAILABLE", True)
+    png = b"\x89PNG\r\n\x1a\n" + b"preview"
+    seen = {"proof_file": None, "lock_held": None}
+
+    def fake_apply_sync(self, url, title=None, company=None):
+        if self.dry_run:
+            path = os.path.join("screenshots", "preview_fake.png")
+            os.makedirs("screenshots", exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(png)
+            return {"status": "dry_run", "submitted": False, "screenshot": path}
+        return {"status": "success", "submitted": True, "message": "Application submitted successfully"}
+
+    monkeypatch.setattr(bu.BrowserUseJobApplier, "apply_sync", fake_apply_sync)
+    monkeypatch.setattr(main, "load_chat_id", lambda: "")
+    (tmp_path / "profile.json").write_text(json.dumps({
+        "full_name": "Test Person", "email": "t@example.com", "phone": "+91 9000000000"}))
+    orig_wait = apply_approval.wait_for_decision
+
+    def spy_wait(req, keep_alive=None):
+        seen["proof_file"] = req.proof_file
+        seen["lock_held"] = main._APPLY_LOCK.locked()
+        return "skip"
+
+    monkeypatch.setattr(apply_approval, "wait_for_decision", spy_wait)
+    res = main.run_ai_agent_apply("https://example.com/ai/preview", "Dev", "Example", dry_run=False)
+    assert res["status"] == "skipped" and res["approval_skipped"] is True
+    assert seen["proof_file"] and seen["proof_file"].startswith("preview_")
+    assert seen["lock_held"] is False, "global apply lock must not be held while waiting for approval"
+
+
+def test_ai_retry_logs_approval_skip(tmp_path, monkeypatch):
+    import main
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    fake_py = tmp_path / "fake_applier_python"
+    fake_py.write_text("#!/bin/sh\n")
+    fake_py.chmod(0o755)
+    monkeypatch.setenv("APPLIER_PYTHON", str(fake_py))
+    monkeypatch.setattr(main, "run_ai_agent_apply", lambda *a, **kw: {
+        "status": "skipped", "submitted": False, "approval_skipped": True,
+        "message": "Approval skipped by user"})
+    logged = []
+    monkeypatch.setattr(main, "log_job", lambda *a, **kw: logged.append(a))
+    monkeypatch.setattr(main, "DASHBOARD_TOKEN", "offline-admin")
+    with main.app.test_client() as client:
+        client.post("/api/ai_retry", json={"url": "https://example.com/ai/skip"},
+                    headers={"X-Admin-Token": "offline-admin"})
+        for _ in range(30):
+            if logged:
+                break
+            import time
+            time.sleep(0.05)
+    assert logged and logged[0][2] is False, "approval skip must be logged as Skipped"
+    assert "Approval skipped" in str(logged[0][3])
