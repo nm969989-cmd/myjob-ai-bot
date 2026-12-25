@@ -259,7 +259,7 @@ STANDARD_FIELD_MAP = [
     {"selectors": ["input[name='city']", "input[name='location']",
                    "input[id='city']", "input[id='location']",
                    "input[placeholder*='City']", "input[placeholder*='Location']"],
-     "profile_key": None, "static_value": "Bengaluru, Karnataka", "type": "text"},
+     "profile_key": "location", "type": "text"},
 
     # ── Experience ────────────────────────────────────────────
     {"selectors": ["input[name*='experience']", "input[name*='years']",
@@ -321,6 +321,10 @@ def apply_regex_fallback(page, profile: dict) -> list:
             field.get("static_value")
             or _profile.get(field.get("profile_key", ""), "")
         )
+        if not value and field.get("profile_key") == "location":
+            value = _profile.get("location") or ", ".join(
+                str(x).strip() for x in (_profile.get("city"), _profile.get("state")) if str(x or "").strip()
+            )
         if not value:
             continue
 
@@ -362,6 +366,66 @@ def apply_regex_fallback(page, profile: dict) -> list:
 
     print(f"[Regex Fallback] Pre-filled {len(filled)} standard fields without calling Gemini.")
     return filled
+
+
+def detect_resume_file_fields(page) -> list:
+    """Detect resume/CV file inputs on the main page or child frames without AI.
+
+    Returns ``[{"selector": ..., "file_type": "Resume"}]`` for the best resume
+    candidate, or ``[]`` when the page has no usable file input. Cover-letter /
+    photo / portfolio uploads are skipped so the resume is not attached there.
+    """
+    candidates = []
+    for scope in _prefill_scopes(page):
+        try:
+            loc = scope.locator("input[type='file']")
+            count = int(loc.count())
+        except Exception:
+            continue
+        for i in range(min(count, 6)):
+            el = loc.nth(i)
+            try:
+                meta = el.evaluate("""el => {
+                    const lbl = (el.labels && el.labels.length) ? el.labels[0].innerText : '';
+                    return {
+                        name: el.getAttribute('name') || '',
+                        id: el.id || '',
+                        accept: el.getAttribute('accept') || '',
+                        aria: el.getAttribute('aria-label') || '',
+                        label: lbl || ''
+                    };
+                }""") or {}
+            except Exception:
+                meta = {}
+            if not isinstance(meta, dict):
+                meta = {}
+            text = " ".join(str(meta.get(k, "") or "") for k in ("name", "id", "accept", "aria", "label")).lower()
+            if any(bad in text for bad in ("cover", "portfolio", "photo", "avatar", "signature")):
+                continue
+            score = 0
+            if any(k in text for k in ("resume", "résumé", "cv", "curriculum")):
+                score += 10
+            if "pdf" in text or "doc" in text:
+                score += 2
+            # A generic single file input (empty/unknown name) is still likely the resume upload.
+            if not text.strip():
+                score += 1
+
+            raw_id = str(meta.get("id", "") or "")
+            raw_name = str(meta.get("name", "") or "")
+            if raw_id and all(ch.isalnum() or ch in "_-" for ch in raw_id):
+                selector = f"#{raw_id}"
+            elif raw_name:
+                safe_name = raw_name.replace("\\", "\\\\").replace('"', '\\"')
+                selector = f'input[type="file"][name="{safe_name}"]'
+            else:
+                selector = "input[type='file']"
+            candidates.append((score, -i, selector))
+
+    if not candidates:
+        return []
+    best = max(candidates, key=lambda x: (x[0], x[1]))[2]
+    return [{"selector": best, "file_type": "Resume"}]
 
 # ─────────────────────────────────────────────────────────────────
 # ─────────────────────────────────────────────────────────────────

@@ -47,6 +47,7 @@ from bot_optimizer import (
     minify_form_html,
     apply_regex_fallback,
     apply_rag_memory_fallback,
+    detect_resume_file_fields,
     extract_job_salary,
     extract_hr_email,
     generate_linkedin_outreach_note,
@@ -2086,6 +2087,35 @@ def _resolve_scope_locator(page, selector):
     return page, page.locator(selector).first
 
 
+def _resolve_file_locator(page, selector):
+    """Resolve a file input on the main page or a child frame, even when hidden.
+
+    Hidden ``<input type=file>`` elements are standard on ATS forms (styled
+    upload buttons), so unlike ``_resolve_scope_locator`` this does not require
+    visibility and prefers the match inside a ``<form>``.
+    """
+    fallback = None
+    for scope in _candidate_scopes(page):
+        try:
+            loc = scope.locator(selector).first
+            if loc.count() == 0:
+                continue
+            in_form = False
+            try:
+                in_form = bool(loc.evaluate("el => !!el.closest('form')"))
+            except Exception:
+                pass
+            if in_form:
+                return scope, loc
+            if fallback is None:
+                fallback = (scope, loc)
+        except Exception:
+            continue
+    if fallback is not None:
+        return fallback
+    return page, page.locator(selector).first
+
+
 # Clone-only hidden-field filter: NEVER mutates the live DOM, so CSRF tokens,
 # g-recaptcha-response textareas and framework state stay intact for submission.
 _CLONE_FORMS_JS = """
@@ -3120,7 +3150,15 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                     if bot and active_chat_id:
                         try: bot.send_message(active_chat_id, f"⚠️ AI mapping unavailable ({str(reason_label)[:80]}); proceeding with pre-filled fields + CAPTCHA check.")
                         except Exception: pass
-                    return {"fields": [], "file_fields": [], "submit_selector": _fallback_sel}
+                    fallback_files = []
+                    try:
+                        if os.path.exists(RESUME_FILE):
+                            fallback_files = detect_resume_file_fields(page)
+                    except Exception:
+                        fallback_files = []
+                    if fallback_files:
+                        print(f"[Browser] 📎 Detected resume upload field without AI: {[f['selector'] for f in fallback_files]}")
+                    return {"fields": [], "file_fields": fallback_files, "submit_selector": _fallback_sel}
 
                 if not mapping:
                     if _prefill_done:
@@ -3152,6 +3190,19 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                 fields = mapping.get("fields", [])
                 file_fields = mapping.get("file_fields", [])
                 submit_selector = mapping.get("submit_selector")
+
+                # If AI mapping was skipped/cached without file fields, still attach the
+                # resume when the page exposes a resume/CV file input.
+                if not file_fields:
+                    try:
+                        if os.path.exists(RESUME_FILE):
+                            _auto_files = detect_resume_file_fields(page)
+                            if _auto_files:
+                                file_fields = _auto_files
+                                mapping["file_fields"] = _auto_files
+                                print(f"[Browser] 📎 Detected resume upload field without AI: {[f['selector'] for f in _auto_files]}")
+                    except Exception:
+                        pass
                 
                 # Feature: Intelligence (Reject Blog Comment Forms)
                 # If Gemini accidentally mapped a WordPress "Leave a Reply" form, reject it.
@@ -3557,7 +3608,7 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                             file_to_upload = dynamic_resume if (dynamic_resume and os.path.exists(dynamic_resume)) else RESUME_FILE
                         
                         if file_to_upload and os.path.exists(file_to_upload):
-                            file_scope, file_loc = _resolve_scope_locator(page, selector)
+                            file_scope, file_loc = _resolve_file_locator(page, selector)
                             file_loc.set_input_files(file_to_upload)
                             filled_report.append(f"📎 {file_type} uploaded via {selector} ({file_to_upload})")
                             print(f"[Browser] Uploaded {file_to_upload} successfully!")
@@ -3569,11 +3620,13 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         # Try to force upload by un-hiding the input element via JS
                         try:
                             if file_to_upload and os.path.exists(file_to_upload):
-                                file_scope, file_loc = _resolve_scope_locator(page, selector)
+                                file_scope, file_loc = _resolve_file_locator(page, selector)
                                 # Make the hidden file input visible and interactable
-                                file_scope.evaluate(f"document.querySelector('{selector}').style.display = 'block';")
-                                file_scope.evaluate(f"document.querySelector('{selector}').style.visibility = 'visible';")
-                                file_scope.evaluate(f"document.querySelector('{selector}').style.opacity = '1';")
+                                file_loc.evaluate("""el => {
+                                    el.style.display = 'block';
+                                    el.style.visibility = 'visible';
+                                    el.style.opacity = '1';
+                                }""")
 
                                 file_loc.set_input_files(file_to_upload)
                                 filled_report.append(f"⚡ {file_type} uploaded via {selector} (forced visibility)")
