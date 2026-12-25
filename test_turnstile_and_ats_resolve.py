@@ -27,6 +27,8 @@ def _isolated_caches(tmp_path, monkeypatch):
     monkeypatch.setenv("ATS_RESOLVE_CACHE_FILE", str(tmp_path / "ats_cache.json"))
     monkeypatch.delenv("ATS_URL_RESOLVE", raising=False)
     monkeypatch.delenv("TURNSTILE_PATCHER_EXT", raising=False)
+    monkeypatch.delenv("HEADLESS", raising=False)
+    turnstile_patch.reset_cdp_unsupported_cache()
     with resolver._ASHBY_ORG_LOCK:
         resolver._ASHBY_ORG_JOBS.clear()
     yield
@@ -118,6 +120,53 @@ def test_load_for_playwright_context_handles_failure():
 
     ctx = SimpleNamespace(browser=BoomBrowser())
     assert turnstile_patch.load_for_playwright_context(ctx) is False
+
+
+def test_ensure_extension_capable_launch_selects_full_chromium_when_headless():
+    kwargs = {"headless": True, "args": ["--no-sandbox"]}
+    assert turnstile_patch.ensure_extension_capable_launch(kwargs, headless=True) is kwargs
+    assert kwargs["channel"] == "chromium"
+
+    # Explicit channel / executable_path are operator decisions — never overwritten.
+    explicit = {"headless": True, "channel": "chrome"}
+    assert turnstile_patch.ensure_extension_capable_launch(explicit, headless=True)["channel"] == "chrome"
+    custom = {"headless": True, "executable_path": "/opt/chrome/chrome"}
+    assert "channel" not in turnstile_patch.ensure_extension_capable_launch(custom, headless=True)
+
+    # Headful already uses full Chromium; disabled patcher leaves kwargs untouched.
+    headful = {"headless": False}
+    assert "channel" not in turnstile_patch.ensure_extension_capable_launch(headful, headless=False)
+    os.environ["TURNSTILE_PATCHER_EXT"] = "0"
+    disabled = {"headless": True}
+    assert "channel" not in turnstile_patch.ensure_extension_capable_launch(disabled, headless=True)
+
+
+def test_unsupported_extensions_cdp_logs_once(capsys):
+    calls = []
+
+    class HeadlessShellBrowser:
+        def new_browser_cdp_session(self):
+            calls.append(1)
+
+            class Sess:
+                def send(self, method, params):
+                    raise RuntimeError(
+                        "CDPSession.send: Protocol error (Extensions.loadUnpacked): "
+                        "'Extensions.loadUnpacked' wasn't found"
+                    )
+
+                def detach(self):
+                    pass
+
+            return Sess()
+
+    ctx = SimpleNamespace(browser=HeadlessShellBrowser())
+    assert turnstile_patch.load_for_playwright_context(ctx) is False
+    first = capsys.readouterr().out
+    assert "channel='chromium'" in first
+    assert turnstile_patch.load_for_playwright_context(ctx) is False
+    assert capsys.readouterr().out == ""
+    assert len(calls) == 1
 
 
 def test_load_for_botasaurus_uses_browser_websocket(monkeypatch):

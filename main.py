@@ -2393,6 +2393,11 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
             except Exception as _ch_err:
                 print(f"[Browser] channel='chrome' unavailable ({str(_ch_err)[:80]}); falling back to bundled Chromium.")
                 launch_kwargs.pop("channel", None)
+                try:
+                    from turnstile_patch import ensure_extension_capable_launch
+                    ensure_extension_capable_launch(launch_kwargs, headless=headless_mode)
+                except Exception:
+                    pass
                 context = p.chromium.launch_persistent_context(user_data_dir=user_data_dir, **launch_kwargs)
             try:
                 from turnstile_patch import load_for_playwright_context
@@ -2507,6 +2512,11 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                     f"locale {_fp['locale']}"
                 )
 
+            try:
+                from turnstile_patch import ensure_extension_capable_launch
+                ensure_extension_capable_launch(launch_kwargs, headless=headless_mode)
+            except Exception:
+                pass
             browser = p.chromium.launch_persistent_context(user_data_dir, **launch_kwargs)
             state_file = "state.json"
             os.makedirs("videos", exist_ok=True)
@@ -2865,6 +2875,11 @@ def _run_playwright_apply_impl(job_url, job_description="", prefer_paid_captcha=
                                         except Exception:
                                             pass
                                         os.makedirs(user_data_dir, exist_ok=True)
+                                        try:
+                                            from turnstile_patch import ensure_extension_capable_launch
+                                            ensure_extension_capable_launch(launch_kwargs, headless=headless_mode)
+                                        except Exception:
+                                            pass
                                         context = p.chromium.launch_persistent_context(user_data_dir, **launch_kwargs)
                                         try:
                                             from turnstile_patch import load_for_playwright_context

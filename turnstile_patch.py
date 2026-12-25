@@ -32,6 +32,28 @@ EXTENSION_DIR = os.path.join(
     "turnstile_patcher",
 )
 
+# chrome-headless-shell does not implement the CDP Extensions domain even on
+# Chrome 156, so the capability check only needs to log once per process.
+_CDP_UNSUPPORTED = False
+_UNSUPPORTED_HINT = (
+    "[Turnstile Patch] Extensions CDP unavailable in this Chromium build "
+    "(headless shell); use channel='chromium' for full Chrome-for-Testing."
+)
+
+
+def reset_cdp_unsupported_cache() -> None:
+    """Clear the one-shot capability warning cache (tests / operator overrides)."""
+    global _CDP_UNSUPPORTED
+    _CDP_UNSUPPORTED = False
+
+
+def _is_unsupported_cdp_error(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return (
+        "extensions.loadunpacked" in msg
+        and ("wasn't found" in msg or "not found" in msg)
+    ) or "method not found" in msg
+
 
 def is_enabled() -> bool:
     raw = os.getenv("TURNSTILE_PATCHER_EXT", "1").strip().lower()
@@ -40,9 +62,31 @@ def is_enabled() -> bool:
     return os.path.isfile(os.path.join(EXTENSION_DIR, "manifest.json"))
 
 
+def ensure_extension_capable_launch(launch_kwargs: dict, headless=None) -> dict:
+    """Pick a Chromium build that supports ``Extensions.loadUnpacked``.
+
+    Playwright's default ``headless=True`` uses ``chrome-headless-shell``, which
+    lacks the CDP Extensions domain even on Chrome 156. ``channel='chromium'``
+    selects the full Chrome-for-Testing binary in new headless mode, where
+    unpacked MV3 extensions load normally. Explicit ``channel`` or
+    ``executable_path`` choices are respected and never overwritten.
+    """
+    if not is_enabled() or not isinstance(launch_kwargs, dict):
+        return launch_kwargs
+    if launch_kwargs.get("channel") or launch_kwargs.get("executable_path"):
+        return launch_kwargs
+    if headless is None:
+        raw = os.getenv("HEADLESS", "true").strip().lower()
+        headless = raw not in ("0", "false", "no", "off")
+    if headless:
+        launch_kwargs["channel"] = "chromium"
+    return launch_kwargs
+
+
 def load_for_playwright_browser(browser) -> bool:
     """Load unpacked extension via browser-level CDP session on a Playwright Browser."""
-    if not is_enabled() or browser is None:
+    global _CDP_UNSUPPORTED
+    if _CDP_UNSUPPORTED or not is_enabled() or browser is None:
         return False
     sess = None
     try:
@@ -50,7 +94,11 @@ def load_for_playwright_browser(browser) -> bool:
         res = sess.send("Extensions.loadUnpacked", {"path": EXTENSION_DIR})
         return bool(isinstance(res, dict) and res.get("id"))
     except Exception as e:
-        print(f"[Turnstile Patch] Playwright extension load skipped: {str(e)[:120]}")
+        if _is_unsupported_cdp_error(e):
+            _CDP_UNSUPPORTED = True
+            print(_UNSUPPORTED_HINT)
+        else:
+            print(f"[Turnstile Patch] Playwright extension load skipped: {str(e)[:120]}")
         return False
     finally:
         if sess is not None:
@@ -78,7 +126,8 @@ def load_for_botasaurus(driver) -> bool:
     ``suppress_origin=True`` so Chrome accepts the handshake without
     ``--remote-allow-origins``. Never raises.
     """
-    if not is_enabled() or driver is None:
+    global _CDP_UNSUPPORTED
+    if _CDP_UNSUPPORTED or not is_enabled() or driver is None:
         return False
     ws = None
     try:
@@ -113,11 +162,20 @@ def load_for_botasaurus(driver) -> bool:
             if msg.get("id") == 1:
                 if "result" in msg:
                     return True
-                print(f"[Turnstile Patch] Botasaurus load error: {str(msg.get('error'))[:120]}")
+                err_text = str(msg.get("error"))
+                if _is_unsupported_cdp_error(RuntimeError(err_text)):
+                    _CDP_UNSUPPORTED = True
+                    print(_UNSUPPORTED_HINT)
+                else:
+                    print(f"[Turnstile Patch] Botasaurus load error: {err_text[:120]}")
                 return False
         return False
     except Exception as e:
-        print(f"[Turnstile Patch] Botasaurus extension load skipped: {str(e)[:120]}")
+        if _is_unsupported_cdp_error(e):
+            _CDP_UNSUPPORTED = True
+            print(_UNSUPPORTED_HINT)
+        else:
+            print(f"[Turnstile Patch] Botasaurus extension load skipped: {str(e)[:120]}")
         return False
     finally:
         if ws is not None:
