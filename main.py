@@ -742,6 +742,11 @@ def _start_background_workers():
     except Exception as _rec_err:
         print(f"[Approval] Startup reconciliation skipped: {str(_rec_err)[:120]}")
     threading.Thread(target=application_worker, daemon=True, name="Application Worker").start()
+    try:
+        import config_doctor
+        config_doctor.log_startup_report()
+    except Exception as _cd_err:
+        print(f"[ConfigDoctor] Startup report skipped: {str(_cd_err)[:120]}")
     if retry_fallback.env_flag("RETRY_WORKER_AUTOSTART", True):
         threading.Thread(target=retry_worker_loop, daemon=True, name="Retry Worker").start()
     if retry_fallback.env_flag("ATS_FEED_AUTOSTART", True):
@@ -6817,6 +6822,13 @@ def api_health_check():
         pass
         
     return {"gemini": gemini_status, "groq": groq_status}
+
+@app.route("/api/config_doctor", methods=["GET"])
+def api_config_doctor():
+    """Report which optional feature flags are configured (no secret values)."""
+    import config_doctor
+    return jsonify(config_doctor.build_report())
+
 
 @app.route("/api/download_qa")
 def api_download_qa():

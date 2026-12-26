@@ -107,3 +107,35 @@ job pages, not the admin console.
   captured authentication sessions from public source control.
 - The repository still needs an owner-selected root license; a subproject's
   `license` field does not license the entire application.
+
+### Feature-flag configuration check
+
+Optional safety features stay dormant until their env vars are set. After
+deploying (or on the VM) run the configuration doctor — it reports set/unset
+state only, never secret values:
+
+```sh
+python3 config_doctor.py              # table, exit 1 on hard errors
+python3 config_doctor.py --json       # machine-readable
+python3 config_doctor.py --suggest-env  # .env lines for missing switches
+```
+
+The same report is logged once at worker startup and is available to the
+authenticated dashboard at `GET /api/config_doctor`.
+
+| Flag | Recommended | Effect when unset/default |
+|---|---|---|
+| `DASHBOARD_TOKEN` | long random string | Dashboard returns 503 (fail-closed) |
+| `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | bot token + chat id | No alerts/approval prompts |
+| `GEMINI_API_KEY` | API key | Form mapping + AI applier degrade |
+| `ATS_BOARDS` | `greenhouse:databricks\|anthropic,lever:binance` | ATS feed polls nothing |
+| `COMPANY_CAP_ENABLED` | `1` (default) | No per-employer cap when `0` |
+| `APPLY_APPROVAL_REQUIRED` | `1` | Forms submit without review |
+| `BROWSER_USE_DRY_RUN` | `1` (default) | `0` allows live AI submission |
+| `INSTAHYRE_EMAIL` / `INSTAHYRE_PASSWORD` | account creds | Engine off; `/instahyre` still works |
+
+To push local commits when git has no stored credentials:
+
+```sh
+GH_TOKEN=<token with repo + workflow scope> scripts/push_to_github.sh
+```
