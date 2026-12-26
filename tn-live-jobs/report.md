@@ -1,11 +1,11 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-26T11:50:59.779Z
-- **Finished:** 2026-12-26T11:54:25.627Z
-- **Duration:** 90 s
+- **Started:** 2026-12-26T18:16:44.604Z
+- **Finished:** 2026-12-26T18:20:12.774Z
+- **Duration:** 88 s
 - **Trigger:** GitHub Actions (schedule)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 115** (kept this run: 150, new: 16, gone since last run: 16)
+- **Live verified jobs: 119** (kept this run: 150, new: 20, gone since last run: 20)
 
 ## Results per source
 
@@ -47,8 +47,8 @@
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
 | apna.co | 2 | :white_check_mark: ok | 75 | 33 | 154 job(s) from 9 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 30 | 33 | 129 job(s) from 11 search request(s) |
-| Naukri.com | 2 | :white_check_mark: ok | 49 | 33 | 168 job(s) from 5 search page(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 16 | 33 | 97 job(s) from 9 search request(s) |
+| Naukri.com | 2 | :white_check_mark: ok | 50 | 33 | 170 job(s) from 5 search page(s) |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
 
@@ -57,60 +57,68 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 115 |
+| :white_check_mark: Verified live | 119 |
 | Government documents verified | 15 |
 | Login required (kept, not published) | 1 |
 | Page did not look like a job (no_job_signal) | 1 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 33 |
+| Dead link (HTTP 4xx/5xx) | 29 |
 | Could not be reached | 0 |
 
-## New this run (16)
+## New this run (20)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Department of Public Health & Preventive Medicine – Nationa… | Government of Tamil Nadu | Vellore | Government | yes | https://cdn.s3waas.gov.in/s31651cf0d2f737d7adeab84d339dbabd3/uploads/2026/12/17982806675583.pdf |
-| Associate Manager - HR- Plant HR | Avery Dennison | Coimbatore | Other | yes | https://jobs.smartrecruiters.com/AveryDennison/744000162955019 |
-| Software Developer | Anand Enterprises | Tamil Nadu | Software | yes | https://www.naukri.com/job-listings-software-developer-anand-enterprises-hyderabad-pune-bengaluru-0-to-2-years-261226006237 |
-| Software Developer | SmartDocs Business Solutions | Chennai | Software | yes | https://www.naukri.com/job-listings-software-developer-smartdocs-inc-hyderabad-0-to-2-years-130326502966 |
-| Fresher Software Developer | Apponward Technologies | Tamil Nadu | Software | yes | https://www.naukri.com/job-listings-fresher-software-developer-apponward-technologies-noida-0-to-2-years-060525502108 |
-| Software Developer | Ridhitech India | Chennai | Software | yes | https://www.naukri.com/job-listings-software-developer-ridhitech-india-private-limited-kochi-0-to-3-years-070826503161 |
-| Data Entry Operator | Askan Technologies | Puducherry | Back Office & Admin | yes | https://www.naukri.com/job-listings-data-entry-operator-askan-technologies-puducherry-2-to-7-years-221117500951 |
-| Project Manager | Askan Technologies | Puducherry | Other | yes | https://www.naukri.com/job-listings-project-manager-askan-technologies-puducherry-3-to-8-years-221117500946 |
-| Software Developer | Rockpay Tech Solutions | Puducherry | Government | yes | https://www.naukri.com/job-listings-software-developer-rockpay-tech-solutions-pvt-ltd-puducherry-1-to-4-years-120626502973 |
-| Quality Engineering | Vibrant Engineering Solutions | Tamil Nadu | Engineering & Manufacturing | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/quality-engineering-873803563 |
-| Senior Accountant | Ozone Garden | Chennai | Accounting & Finance | no (http_481) | https://apna.co/job/chennai-region/senior-accountant-606084667 |
-| L4 – Team Lead – Software Developer – (THE BUILDER) | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l4-%E2%80%93-team-lead-%E2%80%93-software-developer-%E2%80%93-the-builder-at-wonder-worth-solutions-4487285085 |
-| L4 – Team Lead – Software Developer | Wonder Worth Solutions | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/l4-%E2%80%93-team-lead-%E2%80%93-software-developer-at-wonder-worth-solutions-4502669611 |
-| Opening for Lifescience and Paramedical Graduates | Achievers Spot | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/opening-for-lifescience-and-paramedical-graduates-at-achievers-spot-4485194980 |
-| Vacancy for Lifescience and Paramedical Graduates | Achievers Spot | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/vacancy-for-lifescience-and-paramedical-graduates-at-achievers-spot-4487646344 |
-| PYP English Facilitator | Lady Andal School | Tamil Nadu | Other | no (http_429) | https://in.linkedin.com/jobs/view/pyp-english-facilitator-at-lady-andal-school-4488678658 |
+| Senior Software Developer / Engineer React | Thomson Reuters | Tamil Nadu | Software | yes | https://www.naukri.com/job-listings-senior-software-developer-engineer-react-thomson-reuters-bengaluru-4-to-6-years-300126506691 |
+| Software developer fresher | LeadIT | Chennai | Software | yes | https://www.naukri.com/job-listings-software-developer-fresher-leadit-vijayawada-visakhapatnam-hyderabad-0-to-0-years-211226009628 |
+| SOFTWARE DEVELOPER/ENGINEER | Myospaz Software Technologies | Chennai | Software | yes | https://www.naukri.com/job-listings-software-developer-engineer-myospaz-software-technologies-pune-0-to-3-years-210426502461 |
+| SOFTWARE DEVELOPER/ENGINEER | Myospaz Software Technologies | Chennai | Software | yes | https://www.naukri.com/job-listings-software-developer-engineer-myospaz-software-technologies-pune-0-to-3-years-210426502459 |
+| SOFTWARE DEVELOPER/ENGINEER | Myospaz Software Technologies | Chennai | Software | yes | https://www.naukri.com/job-listings-software-developer-engineer-myospaz-software-technologies-pune-0-to-3-years-210426502460 |
+| QA Engineers | Authorselvi | Vellore | Software | yes | https://www.naukri.com/job-listings-qa-engineers-authorselvi-vellore-0-to-2-years-260826500075 |
+| HARDWARE & SOFTWARE ENGINEER | Syscorp Technology | Puducherry | Software | yes | https://www.naukri.com/job-listings-hardware-software-engineer-syscorp-technology-private-limited-puducherry-1-to-4-years-161226502731 |
+| Medical Coding jobs for Bioinfomatics,Biochemistry,Microbio… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-biochemistry-microbiology-graduates-at-achievers-spot-4490263880 |
+| Vacncy for Anesthesiologist and Cardiac Care Technologist G… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/vacncy-for-anesthesiologist-and-cardiac-care-technologist-grad-at-achievers-spot-4491806702 |
+| Battery Assembly / Production Technician/Service Technician | Xenovolt Engineering Solutions LLP | Kanchipuram | Engineering & Manufacturing | yes | https://in.linkedin.com/jobs/view/battery-assembly-production-technician-service-technician-4502829631 |
+| Medical Coding Analyst | Achievers Spot | Vellore | Data & Analytics | yes | https://in.linkedin.com/jobs/view/medical-coding-analyst-at-achievers-spot-4447636771 |
+| Ivf doctors | Dr ARAVIND’S IVF, Fertility and Pr… | Vellore | Other | no (http_429) | https://in.linkedin.com/jobs/view/ivf-doctors-at-dr-aravind%E2%80%99s-ivf-fertility-and-pregnancy-centre-4504946927 |
+| Sales Executive - Prayaan Capital - Vellore | VIHU | Vellore | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/sales-executive-prayaan-capital-vellore-at-vihu-4462260023 |
+| L1 – Junior Software Tester | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-tester-at-wonder-worth-solutions-4503205365 |
+| Sales And Marketing Specialist | SSS Global . siva sakthi chemicals… | Vellore | Sales & Marketing | yes | https://in.linkedin.com/jobs/view/sales-and-marketing-specialist-4504981527 |
+| L1 – Junior Machine Learner | Wonder Worth Solutions | Vellore | Other | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-machine-learner-at-wonder-worth-solutions-4502665757 |
+| Sales Operations and Customer Support Specialist | Staunch HR Services Private Limited | Tamil Nadu | Sales & Marketing | no (http_429) | https://in.linkedin.com/jobs/view/sales-operations-and-customer-support-specialist-at-staunch-hr-services-private-limited-4503946810 |
+| Pracownik zespołu monterskiego / Magazynier (k/m/n) | VKF Spork Heinz Renzel Sp. z o.o. | Vellore | Other | yes | https://in.linkedin.com/jobs/view/pracownik-zespo%C5%82u-monterskiego-magazynier-k-m-n-at-vkf-spork-heinz-renzel-sp-z-o-o-4434209560 |
+| Digital Media Designer & Video Editor | XenAI Tech | Puducherry | Other | yes | https://in.linkedin.com/jobs/view/digital-media-designer-video-editor-at-xenai-tech-4448125246 |
+| SEO / SEM Developer (Fresher) | XenAI Tech | Puducherry | Software | yes | https://in.linkedin.com/jobs/view/seo-sem-developer-fresher-at-xenai-tech-4448127228 |
 
-## Gone since last run (16)
+## Gone since last run (20)
 
-- Training Excellence Lead - Software Technologies (Ethunus)
-- HARDWARE & SOFTWARE ENGINEER (Syscorp Technology)
-- Wordpress Developer (KRZ Technologies)
-- SOFTWARE DEVELOPER/ENGINEER (Myospaz Software Technologies)
-- QA Engineers (Authorselvi)
-- Vacncy for Anesthesiologist and Cardiac Care Technologist Grad (Achievers Spot)
-- Medical Coding jobs for Bioinfomatics,Biochemistry,Microbiology gradu… (Achievers Spot)
-- Applications are invited for the Post of Assistant-cum-Data Entry Ope… (Government of Tamil Nadu)
-- Department of Public Health & Preventive Medicine – National Health M… (Government of Tamil Nadu)
-- Qality Lead (Vibrant Engineering Solutions)
-- Applications are invited from eligible female candidates for the post… (Government of Tamil Nadu)
-- Jeep Drivers Recruitment – Rural Development and Panchayat Raj Unit, … (Government of Tamil Nadu)
-- Support Persons Recruitment – District Child Protection Unit, Coimbat… (Government of Tamil Nadu)
-- Senior Software Developer / Engineer React (Thomson Reuters)
-- SOFTWARE DEVELOPER/ENGINEER (Myospaz Software Technologies)
-- SOFTWARE DEVELOPER/ENGINEER (Myospaz Software Technologies)
+- Software Engineer, Fullstack (PayPal)
+- .Net Senior Developer (NCR Voyix)
+- Software Developer (Info Edge)
+- Full Stack Developer-Angular (UST)
+- Software Engineer II .NET (NCR Voyix)
+- Software Development Engineer, Alexa Connections (Amazon)
+- Software Development Engineer II, Amazon Now (Tez) (Amazon)
+- Data Entry Operator (Askan Technologies)
+- Project Manager (Askan Technologies)
+- Software Developer (SmartDocs Business Solutions)
+- Software Developer (Ridhitech India)
+- Jr. Programmer / Developer (Larsen & Toubro)
+- Pytho Back-end Developer (Kavi India)
+- Vacancy for Lifescience and Paramedical Graduates (Achievers Spot)
+- Python Backend Developer (Kavi India)
+- Opening for Lifescience and Paramedical Graduates (Achievers Spot)
+- Sr. Software Engineer (Python) (BigThinkCode)
+- Software Developer (Anand Enterprises)
+- PYP English Facilitator (Lady Andal School)
+- Fresher Software Developer (Apponward Technologies)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 179 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 166 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
