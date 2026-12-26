@@ -136,6 +136,35 @@ def build_report() -> dict[str, Any]:
             "Set COMPANY_CAP_ENABLED=1",
         ))
 
+    # Overall daily application volume cap
+    if _flag("DAILY_APPLY_CAP_ENABLED", True) and (os.getenv("DAILY_APPLY_CAP") or "25").strip() not in ("0", ""):
+        limit = (os.getenv("DAILY_APPLY_CAP") or "25").strip()
+        features.append(_feature("daily_cap", "Daily apply cap", "ok",
+                                 f"max {limit} applications per day"))
+    else:
+        features.append(_feature(
+            "daily_cap", "Daily apply cap", "warn",
+            "no overall daily application limit is active",
+            "Set DAILY_APPLY_CAP_ENABLED=1 and DAILY_APPLY_CAP=25",
+        ))
+
+    # High-risk portal auto-submit policy
+    if "AUTO_APPLY_BLOCKED_DOMAINS" in os.environ:
+        blocked = os.getenv("AUTO_APPLY_BLOCKED_DOMAINS", "")
+        count = len([d for d in blocked.split(",") if d.strip()])
+    else:
+        blocked = "linkedin.com,naukri.com,instahyre.com,foundit.in,glassdoor.com"
+        count = 5
+    if count:
+        features.append(_feature("apply_policy", "Auto-apply domain policy", "ok",
+                                 f"{count} portal(s) require manual apply"))
+    else:
+        features.append(_feature(
+            "apply_policy", "Auto-apply domain policy", "warn",
+            "auto-apply blocked list is empty — bot may submit on any portal",
+            "Set AUTO_APPLY_BLOCKED_DOMAINS=linkedin.com,naukri.com,instahyre.com",
+        ))
+
     # Pre-submit approval
     if _flag("APPLY_APPROVAL_REQUIRED", False):
         timeout = (os.getenv("APPLY_APPROVAL_TIMEOUT") or "180").strip()
@@ -225,6 +254,11 @@ def suggest_env() -> list[str]:
         lines.append("ATS_BOARDS=greenhouse:databricks|anthropic,lever:binance,ashby:linear")
     if not _flag("COMPANY_CAP_ENABLED", True):
         lines.append("COMPANY_CAP_ENABLED=1")
+    if _flag("DAILY_APPLY_CAP_ENABLED", True) and not _is_set("DAILY_APPLY_CAP"):
+        lines.append("DAILY_APPLY_CAP=25")
+    if "AUTO_APPLY_BLOCKED_DOMAINS" not in os.environ:
+        lines.append("AUTO_APPLY_BLOCKED_DOMAINS=linkedin.com,naukri.com,"
+                     "instahyre.com,foundit.in,glassdoor.com")
     if not _flag("APPLY_APPROVAL_REQUIRED", False):
         lines.append("APPLY_APPROVAL_REQUIRED=1")
     if not _flag("BROWSER_USE_DRY_RUN", True):

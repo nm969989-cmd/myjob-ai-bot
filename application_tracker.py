@@ -1455,6 +1455,66 @@ def recent_company_applications(
         raise
 
 
+def today_applications(csv_path: str = "applied_jobs_log.csv") -> int:
+    """Count distinct real applications recorded today (local calendar date).
+
+    Only Applied / pipeline statuses count; Alerted, Skipped and Failed rows
+    never consume the daily quota.
+    """
+    today = datetime.now().date()
+    seen_urls = set()
+    with open(csv_path, "r", encoding="utf-8", errors="replace") as f:
+        rows = list(csv.reader(f))
+    count = 0
+    for row in rows:
+        if len(row) < 4:
+            continue
+        date_str, _title, row_url, status = row[0], row[1], row[2].strip(), row[3].strip()
+        canonical_status = (get_status(row_url) or "").lower() or status.lower()
+        if canonical_status not in _COMPANY_STATUS_SET:
+            continue
+        dedup_key = row_url.split("?")[0].rstrip("/")
+        if dedup_key in seen_urls:
+            continue
+        parsed = _parse_company_date(date_str)
+        if parsed is None or parsed.date() != today:
+            continue
+        seen_urls.add(dedup_key)
+        count += 1
+    return count
+
+
+def check_daily_cap(
+    limit: int | None = None,
+    csv_path: str = "applied_jobs_log.csv",
+) -> tuple[bool, str]:
+    """Return ``(allowed, reason)`` for today's overall application volume cap.
+
+    Unlike ``check_company_cap`` (per employer), this bounds how many real
+    applications the bot can submit in one day across *all* employers.
+    ``DAILY_APPLY_CAP=0`` or ``DAILY_APPLY_CAP_ENABLED=0`` disables it.
+    """
+    try:
+        enabled = os.getenv("DAILY_APPLY_CAP_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+        if not enabled:
+            return True, ""
+        if limit is None:
+            limit = int(os.getenv("DAILY_APPLY_CAP", "25"))
+        if limit <= 0:
+            return True, ""
+    except (TypeError, ValueError):
+        limit = 25
+    try:
+        used = today_applications(csv_path)
+    except FileNotFoundError:
+        return True, ""
+    except Exception as exc:
+        return False, f"Daily cap check failed (CSV unreadable): {str(exc)[:80]}"
+    if used >= limit:
+        return False, f"Daily application cap reached ({used}/{limit} today)"
+    return True, ""
+
+
 def check_company_cap(
     url: str,
     company: str = "",

@@ -40,7 +40,11 @@ def _default_instahyre_guard(job_url, job_title, job_company, bot=None, chat_id=
     required and the approval mechanism errors.
     """
     try:
-        from application_tracker import check_company_cap
+        from application_tracker import check_company_cap, check_daily_cap
+        daily_ok, daily_reason = check_daily_cap()
+        if not daily_ok:
+            print(f"[Instahyre] Daily cap skipped {job_title} @ {job_company}: {daily_reason}")
+            return False, daily_reason
         ok, reason = check_company_cap(job_url, company=job_company)
         if not ok:
             print(f"[Instahyre] Company cap skipped {job_title} @ {job_company}: {reason}")

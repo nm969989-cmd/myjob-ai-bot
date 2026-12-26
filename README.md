@@ -130,6 +130,8 @@ authenticated dashboard at `GET /api/config_doctor`.
 | `GEMINI_API_KEY` | API key | Form mapping + AI applier degrade |
 | `ATS_BOARDS` | `greenhouse:databricks\|anthropic,lever:binance` | ATS feed polls nothing |
 | `COMPANY_CAP_ENABLED` | `1` (default) | No per-employer cap when `0` |
+| `DAILY_APPLY_CAP` | `25` (default) | No overall daily limit when `0` |
+| `AUTO_APPLY_BLOCKED_DOMAINS` | `linkedin.com,naukri.com,instahyre.com,foundit.in,glassdoor.com` | Bot submits on any portal |
 | `APPLY_APPROVAL_REQUIRED` | `1` | Forms submit without review |
 | `BROWSER_USE_DRY_RUN` | `1` (default) | `0` allows live AI submission |
 | `INSTAHYRE_EMAIL` / `INSTAHYRE_PASSWORD` | account creds | Engine off; `/instahyre` still works |

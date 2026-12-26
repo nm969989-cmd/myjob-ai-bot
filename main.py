@@ -2334,9 +2334,39 @@ def _canonical_ats_url(url: str) -> str:
         return url
 
 
+_DEFAULT_AUTO_APPLY_BLOCKED_DOMAINS = (
+    "linkedin.com,naukri.com,instahyre.com,foundit.in,glassdoor.com"
+)
+
+
+def _auto_apply_domain_allowed(url: str, force: bool = False) -> tuple[bool, str]:
+    """Refuse unattended auto-submission on portals whose ToS ban bots.
+
+    Manual apply still works on these sites (the user applies themselves);
+    ``force=True`` is an explicit override. Domain suffix matching avoids
+    false positives such as ``notlinkedin.com``.
+    """
+    if force:
+        return True, ""
+    raw = os.getenv("AUTO_APPLY_BLOCKED_DOMAINS", _DEFAULT_AUTO_APPLY_BLOCKED_DOMAINS)
+    domains = [d.strip().lower().lstrip(".") for d in raw.split(",") if d.strip()]
+    if not domains:
+        return True, ""
+    try:
+        from urllib.parse import urlsplit
+        host = (urlsplit(str(url or "")).hostname or "").lower().strip(".")
+    except Exception:
+        return True, ""
+    for domain in domains:
+        if host == domain or host.endswith("." + domain):
+            return False, (f"Manual apply required on {domain} "
+                           "(auto-submission risks account restriction/ban)")
+    return True, ""
+
+
 def _cap_check_url_and_canonical(url: str, force: bool = False, canonical: str = "",
                                  company: str = "") -> tuple[bool, str]:
-    """Enforce the company cap on the canonical ATS URL first, then the raw URL.
+    """Enforce portal policy, daily volume cap and per-company cap centrally.
 
     Checking the canonical employer first prevents an aggregator/career-page
     link from being blocked (or allowed) by its own platform-wide host key.
@@ -2344,7 +2374,21 @@ def _cap_check_url_and_canonical(url: str, force: bool = False, canonical: str =
     if force:
         return True, ""
     try:
-        from application_tracker import check_company_cap
+        ok, reason = _auto_apply_domain_allowed(url)
+        if not ok:
+            return False, reason
+        if canonical and canonical != url:
+            _c_ok, _c_reason = _auto_apply_domain_allowed(canonical)
+            if not _c_ok:
+                return False, _c_reason
+    except Exception as exc:
+        print(f"[ApplyPolicy] Domain check failed (fail-open): {str(exc)[:120]}")
+
+    try:
+        from application_tracker import check_company_cap, check_daily_cap
+        daily_ok, daily_reason = check_daily_cap()
+        if not daily_ok:
+            return False, daily_reason
         canonical = canonical or _canonical_ats_url(url)
         targets = []
         if canonical:
