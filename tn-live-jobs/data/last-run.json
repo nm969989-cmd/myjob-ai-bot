@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-25T21:24:07.254Z",
-  "finished_at": "2026-12-25T21:27:40.367Z",
-  "duration_seconds": 85,
-  "validate_seconds": 128,
+  "started_at": "2026-12-26T02:20:59.883Z",
+  "finished_at": "2026-12-26T02:24:46.413Z",
+  "duration_seconds": 100,
+  "validate_seconds": 126,
   "trigger": "GitHub Actions (push)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 89,
-  "new_jobs": 10,
-  "removed_jobs": 10,
-  "login_required": 2,
+  "verified_jobs": 97,
+  "new_jobs": 13,
+  "removed_jobs": 13,
+  "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 89,
-    "loginRequired": 2,
-    "dead": 27,
+    "live": 97,
+    "loginRequired": 1,
+    "dead": 28,
     "noSignal": 1,
     "redirected": 0,
     "documents": 19,
-    "unreachable": 31
+    "unreachable": 23
   },
   "source_status": [
     {
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "151 job(s) from 9 category page(s)"
+      "detail": "150 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "137 job(s) from 12 search request(s)"
+      "detail": "166 job(s) from 12 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -346,9 +346,9 @@
     "company-careers": 3,
     "tech-ats": 58,
     "naukri": 170,
-    "apna": 151,
+    "apna": 150,
     "indeed": 0,
-    "linkedin": 137
+    "linkedin": 166
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 188
+  "dropped_records": 200
 }

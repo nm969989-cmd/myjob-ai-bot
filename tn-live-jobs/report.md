@@ -1,11 +1,11 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-25T21:24:07.254Z
-- **Finished:** 2026-12-25T21:27:40.367Z
-- **Duration:** 85 s
+- **Started:** 2026-12-26T02:20:59.883Z
+- **Finished:** 2026-12-26T02:24:46.413Z
+- **Duration:** 100 s
 - **Trigger:** GitHub Actions (push)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 89** (kept this run: 150, new: 10, gone since last run: 10)
+- **Live verified jobs: 97** (kept this run: 150, new: 13, gone since last run: 13)
 
 ## Results per source
 
@@ -45,9 +45,9 @@
 | vellore.nic.in | 1 | :white_check_mark: ok | 0 | 3 | 3 notice(s) on Vellore District portal |
 | Wipro | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
-| apna.co | 2 | :white_check_mark: ok | 78 | 32 | 151 job(s) from 9 category page(s) |
+| apna.co | 2 | :white_check_mark: ok | 75 | 32 | 150 job(s) from 9 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 33 | 32 | 137 job(s) from 12 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 48 | 32 | 166 job(s) from 12 search request(s) |
 | Naukri.com | 2 | :white_check_mark: ok | 51 | 32 | 170 job(s) from 5 search page(s) |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,48 +57,54 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 89 |
+| :white_check_mark: Verified live | 97 |
 | Government documents verified | 19 |
-| Login required (kept, not published) | 2 |
+| Login required (kept, not published) | 1 |
 | Page did not look like a job (no_job_signal) | 1 |
 | Redirected elsewhere | 0 |
-| Dead link (HTTP 4xx/5xx) | 27 |
-| Could not be reached | 31 |
+| Dead link (HTTP 4xx/5xx) | 28 |
+| Could not be reached | 23 |
 
-## New this run (10)
+## New this run (13)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Medical Coding jobs for Bioinfomatics,Biochemistry,Microbio… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-biochemistry-microbiology-graduates-at-achievers-spot-4490263880 |
-| PYP English Facilitator | Lady Andal School | Tamil Nadu | Other | no (http_429) | https://in.linkedin.com/jobs/view/pyp-english-facilitator-at-lady-andal-school-4488678658 |
-| PYP Music teacher | Lady Andal School | Tiruvannamalai | Teaching | yes | https://in.linkedin.com/jobs/view/pyp-music-teacher-at-lady-andal-school-4494996594 |
-| English Teacher | SIR MUTHA SCHOOL | Tiruvannamalai | Teaching | yes | https://in.linkedin.com/jobs/view/english-teacher-at-sir-mutha-school-4501897329 |
-| Medical Coding Jobs for Lifescience and Paramedical Graduat… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-lifescience-and-paramedical-graduates-at-achievers-spot-4484933007 |
-| Opening for Nutrition, Dietetics and Food Technology Grad | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/opening-for-nutrition-dietetics-and-food-technology-grad-at-achievers-spot-4504980460 |
-| Wanted Bioinfomatics and Biochemistry Graduates for Medical… | Achievers Spot | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/wanted-bioinfomatics-and-biochemistry-graduates-for-medical-coding-jobs-at-achievers-spot-4481655685 |
-| Jobs for Bioinfomatics and Biochemistry Graduates For Medic… | Achievers Spot | Tiruvannamalai | Other | yes | https://in.linkedin.com/jobs/view/jobs-for-bioinfomatics-and-biochemistry-graduates-for-medical-coding-at-achievers-spot-4485131879 |
-| Vacncy for Anesthesiologist and Cardiac Care Technologist G… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/vacncy-for-anesthesiologist-and-cardiac-care-technologist-grad-at-achievers-spot-4491806702 |
-| Battery Assembly / Production Technician/Service Technician | Xenovolt Engineering Solutions LLP | Kanchipuram | Engineering & Manufacturing | yes | https://in.linkedin.com/jobs/view/battery-assembly-production-technician-service-technician-4502829631 |
+| Senior Software Developer / Engineer React | Thomson Reuters | Tamil Nadu | Software | yes | https://www.naukri.com/job-listings-senior-software-developer-engineer-react-thomson-reuters-bengaluru-4-to-6-years-300126506691 |
+| Accounts And Admin Manager | Amadora Gourmet Ice Cream Private … | Chennai | Accounting & Finance | no (http_481) | https://apna.co/job/chennai-region/accounts-and-admin-manager-165083762 |
+| Maintainance Engineer | Futurzz HR | Chennai | Other | no (http_481) | https://apna.co/job/chennai-region/maintainance-engineer-282208955 |
+| L1 – Junior Software Developer | Wonder Worth Solutions | Vellore | Software | yes | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-developer-at-wonder-worth-solutions-4502662777 |
+| L1 – Junior Software Developer ( THE BUILDER ) | Wonder Worth Solutions | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/l1-%E2%80%93-junior-software-developer-the-builder-at-wonder-worth-solutions-4487276562 |
+| Wordpress Developer | KRZ Technologies | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/wordpress-developer-at-krz-technologies-4501882999 |
+| Associate Data Engineer Position filled | Irastrive Technologies Private Lim… | Vellore | Software | no (http_429) | https://in.linkedin.com/jobs/view/associate-data-engineer-position-filled-at-irastrive-technologies-private-limited-4416217228 |
+| DevOps Engineer | BHS-Sonthofen GmbH | Vellore | Software | yes | https://in.linkedin.com/jobs/view/devops-engineer-at-bhs-sonthofen-gmbh-4482595382 |
+| Medical Coding Jobs for Bioinfomatics and Biochemistry Grad… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-and-biochemistry-graduates-at-achievers-spot-4501445710 |
+| Training Excellence Lead - Software Technologies | Ethunus | Vellore | Software | yes | https://in.linkedin.com/jobs/view/training-excellence-lead-software-technologies-4505927022 |
+| Medical Coding Jobs for Biomedical Engineer and Biotechnolo… | Achievers Spot | Vellore | Other | yes | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-biomedical-engineer-and-biotechnology-engineer-at-achievers-spot-4484832276 |
+| THE BUILDER – Product Engineer | Wonder Worth Solutions | Vellore | Other | yes | https://in.linkedin.com/jobs/view/the-builder-%E2%80%93-product-engineer-at-wonder-worth-solutions-4487283167 |
+| Product Engineer | Wonder Worth Solutions | Vellore | Other | yes | https://in.linkedin.com/jobs/view/product-engineer-at-wonder-worth-solutions-4502676390 |
 
-## Gone since last run (10)
+## Gone since last run (13)
 
-- Training Excellence Lead - Software Technologies (Ethunus)
-- Wordpress Developer (KRZ Technologies)
-- L1 – Junior Software Developer (Wonder Worth Solutions)
-- Medical Coding Jobs for Bioinfomatics and Biochemistry Graduates (Achievers Spot)
-- Product Engineer (Wonder Worth Solutions)
-- L1 – Junior Software Developer ( THE BUILDER ) (Wonder Worth Solutions)
-- THE BUILDER – Product Engineer (Wonder Worth Solutions)
-- Medical Coding Jobs for Biomedical Engineer and Biotechnology Engineer (Achievers Spot)
-- Associate Data Engineer Position filled (Irastrive Technologies Private Limited)
-- DevOps Engineer (BHS-Sonthofen GmbH)
+- Opening for Nutrition, Dietetics and Food Technology Grad (Achievers Spot)
+- English Teacher (SIR MUTHA SCHOOL)
+- PYP Music teacher (Lady Andal School)
+- Vacancy for Lifescience and Paramedical Graduates (Achievers Spot)
+- Opening for Lifescience and Paramedical Graduates (Achievers Spot)
+- Jobs for Bioinfomatics and Biochemistry Graduates For Medical Coding (Achievers Spot)
+- Medical Coding Jobs for Lifescience and Paramedical Graduates (Achievers Spot)
+- Wanted Bioinfomatics and Biochemistry Graduates for Medical Coding Jo… (Achievers Spot)
+- Account Manager (Karthika Consulting & Solutions)
+- Operations Executive (Keertana Finserv Private Limited)
+- Battery Assembly / Production Technician/Service Technician (Xenovolt Engineering Solutions LLP)
+- Software developer fresher (LeadIT)
+- PYP English Facilitator (Lady Andal School)
 
 ## Data integrity
 
 | Rule | Result |
 | --- | --- |
 | Every published job was re-opened and checked | yes - 150 links checked |
-| Jobs without a real title/company/apply URL dropped | yes - 188 record(s) dropped while scraping |
+| Jobs without a real title/company/apply URL dropped | yes - 200 record(s) dropped while scraping |
 | Invented salary / date / URL | never - values are only ever read from a fetched page |
 | Unverified jobs excluded from the web page | yes - public/data/jobs.json holds verified jobs only |
 
