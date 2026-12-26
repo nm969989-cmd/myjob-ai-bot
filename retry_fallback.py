@@ -280,6 +280,7 @@ def process_retry_queue(
     is_busy: Optional[Callable[[], bool]] = None,
     max_per_cycle: int = 3,
     path: Optional[str] = None,
+    outcome_fn: Optional[Callable[[], Any]] = None,
 ) -> Dict[str, int]:
     """
     Run due retries with strategy escalation and clean metadata logging.
@@ -357,6 +358,32 @@ def process_retry_queue(
                 except Exception as le:
                     print(f"[Retry] log_fn failed: {str(le)[:80]}")
         else:
+            # F1/F2: an approval-skipped or cap-blocked job was intentionally not
+            # submitted. Never re-enqueue it (the user said no / the quota is
+            # full) and record a Skipped row instead of burning retry attempts.
+            _outcome = {}
+            if outcome_fn is not None:
+                try:
+                    _outcome = outcome_fn() or {}
+                except Exception:
+                    _outcome = {}
+            if not isinstance(_outcome, dict):
+                _outcome = {"outcome": str(_outcome)}
+            _kind = str(_outcome.get("outcome") or "")
+            if _kind in ("approval_skipped", "blocked_by_cap"):
+                clear_retry(job_url, path=qpath)
+                if log_fn is not None:
+                    try:
+                        log_text = entry.get("job_description") or entry.get("title") or f"Job at {job_url}"
+                        _reason = str(_outcome.get("reason") or (
+                            "Approval not granted" if _kind == "approval_skipped"
+                            else "Company cap reached"))
+                        log_fn(job_url, log_text, False,
+                               f"Skipped (retry): {_reason}"[:180],
+                               company=entry.get("company") or None)
+                    except Exception:
+                        pass
+                continue
             summary["failed"] += 1
             with _LOCK:
                 cur = _load_dict(qpath).get(job_url)

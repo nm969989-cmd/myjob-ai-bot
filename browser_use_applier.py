@@ -11,6 +11,7 @@ import os
 import sys
 import json
 import base64
+import re
 import shutil
 import time
 import asyncio
@@ -34,6 +35,49 @@ _SUBMISSION_FAILURE_PHRASES = (
     "unable to submit", "did not submit", "api key not valid", "blocked by captcha",
     "captcha required", "sign in required", "login required",
 )
+# Negated wording is not covered by the exact phrases above: "could not be
+# submitted", "unable to get the application submitted", "not fully submitted".
+_SUBMISSION_NEGATION_RE = re.compile(
+    r"\b(?:could\s*not|couldn'?t|cannot|can'?t|unable\s+to|failed\s+to|did\s+not|didn'?t|not)\b"
+    r"[^.!?\n]{0,60}?\b(?:submit(?:ted)?|apply|applied|complete(?:d)?|finish(?:ed)?)\b",
+    re.I,
+)
+_SUBMISSION_EXPLICIT_FAILURES = (
+    "api key not valid", "api_key_invalid", "invalid api key", "api key expired",
+    "blocked by captcha", "captcha required", "captcha blocked", "captcha failed",
+    "sign in required", "login required", "verification required",
+    "security check", "access denied", "session expired", "permission denied",
+)
+# Errors that mean the LLM key/provider failed (not the form) and justify
+# rotating to the next key in GEMINI_API_KEY.
+_KEY_ERROR_RE = re.compile(
+    r"(?:api\s*key\s*(?:not\s+valid|invalid|expired)|api_key_invalid|invalid\s+api\s*key|"
+    r"resource_exhausted|quota\s*exceeded|rate\s*limit|permission\s*denied|unauthorized|"
+    r"\b(?:401|403|429)\b)",
+    re.I,
+)
+
+
+def _is_submission_failure(text: str) -> bool:
+    """True when the agent summary says (or negates) that submission failed."""
+    low = str(text or "").lower().strip()
+    if not low:
+        return True
+    if any(p in low for p in _SUBMISSION_EXPLICIT_FAILURES):
+        return True
+    return bool(_SUBMISSION_NEGATION_RE.search(low))
+
+
+def _has_submission_confirmation(text: str) -> bool:
+    """True only for an affirmative confirmation with no negated failure."""
+    low = str(text or "").lower()
+    if _is_submission_failure(low):
+        return False
+    return any(p in low for p in _SUBMISSION_CONFIRM_PHRASES)
+
+
+def _looks_like_key_error(text: str) -> bool:
+    return bool(_KEY_ERROR_RE.search(str(text or "")))
 
 
 @contextmanager
@@ -75,11 +119,61 @@ load_dotenv(override=False)
 try:
     from browser_use.agent.service import Agent
     from browser_use.llm.google import ChatGoogle
+    try:
+        from browser_use.browser import BrowserProfile, BrowserSession
+    except Exception:
+        BrowserProfile = BrowserSession = None
     BROWSER_USE_AVAILABLE = True
     _IMPORT_ERROR = None
 except Exception as e:
     BROWSER_USE_AVAILABLE = False
     _IMPORT_ERROR = str(e)
+    BrowserProfile = BrowserSession = None
+
+# Injected into the live page before every dry-run step so the final Submit
+# click/form submission is blocked in the browser itself, not just by prompt text.
+_DRY_RUN_GUARD_JS = r"""
+() => {
+  if (window.__buDryRunGuardInstalled) return true;
+  window.__buDryRunGuardInstalled = true;
+  const labelOf = (el) => {
+    if (!el) return '';
+    const t = (el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('title') || '');
+    return String(t).trim().toLowerCase();
+  };
+  const isSubmitLike = (el) => {
+    if (!el) return false;
+    const tag = (el.tagName || '').toLowerCase();
+    const type = (el.getAttribute && (el.getAttribute('type') || '')).toLowerCase();
+    if (tag === 'button' && type === 'submit') return true;
+    if (tag === 'input' && (type === 'submit' || type === 'image')) return true;
+    const txt = labelOf(el);
+    if (!/\b(submit|send application|finish|complete application|apply)\b/.test(txt)) return false;
+    const fields = document.querySelectorAll(
+      'input:not([type=hidden]):not([type=submit]):not([type=button]), textarea, select'
+    ).length;
+    return fields >= 2;
+  };
+  const block = (ev) => {
+    const target = ev.target && ev.target.closest ? ev.target.closest('button, input, a, [role=button]') : null;
+    if (isSubmitLike(target)) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      ev.stopPropagation();
+      window.__buDryRunBlocked = (window.__buDryRunBlocked || 0) + 1;
+      console.warn('[DryRunGuard] blocked submit-like click');
+    }
+  };
+  document.addEventListener('click', block, true);
+  document.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    window.__buDryRunBlocked = (window.__buDryRunBlocked || 0) + 1;
+    console.warn('[DryRunGuard] blocked form submit');
+  }, true);
+  return true;
+}
+"""
 
 # browser-use is intentionally absent from requirements.txt: it and
 # python-jobspy pin incompatible markdownify versions (==1.2.2 vs <0.14), so
@@ -167,17 +261,27 @@ class BrowserUseJobApplier:
     def _build_task_prompt(self, job_url: str, job_title: str = None, company: str = None) -> str:
         """Constructs an exhaustive, clear task prompt for the AI vision agent."""
         p = self.profile
-        resume_file = self.resume_path if os.path.exists(self.resume_path) else "resume.pdf"
-        notice = self._profile_value(p, "notice_period", "notice")
-        experience = self._profile_value(p, "experience_years", "experience")
-        current_salary = self._profile_value(p, "current_salary", "current_ctc")
-        expected_salary = self._profile_value(p, "expected_salary", "expected_ctc")
+        _missing = "Not provided — leave blank if optional; never type 'None'"
+        has_resume = os.path.exists(self.resume_path)
+        resume_file = self.resume_path if has_resume else ""
+        resume_block = (resume_file if has_resume
+                        else "No resume file available — skip optional resume upload fields.")
+        notice = self._profile_value(p, "notice_period", "notice", default=_missing)
+        experience = self._profile_value(p, "experience_years", "experience", default=_missing)
+        current_salary = self._profile_value(p, "current_salary", "current_ctc", default=_missing)
+        expected_salary = self._profile_value(p, "expected_salary", "expected_ctc", default=_missing)
         work_auth = self._profile_value(p, "work_authorization", "india_work_authorization",
                                         default="Answer truthfully from the candidate profile; do not assume")
         visa = self._profile_value(p, "visa_sponsorship", "requires_sponsorship",
                                    default="Answer truthfully from the candidate profile; do not assume")
-        cgpa = self._profile_value(p, "cgpa", "gpa")
-        degree = self._profile_value(p, "degree", "qualification", "highest_qualification")
+        cgpa = self._profile_value(p, "cgpa", "gpa", default=_missing)
+        degree = self._profile_value(p, "degree", "qualification", "highest_qualification", default=_missing)
+        location = self._profile_value(p, "location", default=_missing)
+        linkedin = self._profile_value(p, "linkedin", default=_missing)
+        github = self._profile_value(p, "github", default=_missing)
+        portfolio = self._profile_value(p, "portfolio", "website", default=_missing)
+        skills = self._profile_value(p, "skills", default=_missing)
+        about = self._profile_value(p, "about", "summary", default=_missing)
 
         if self.dry_run:
             final_step_instructions = (
@@ -209,13 +313,13 @@ Candidate Profile Details:
 - Last Name: {p.get('last_name')}
 - Email: {p.get('email')}
 - Phone: {p.get('phone')}
-- Location / Address: {p.get('location')}
-- LinkedIn: {p.get('linkedin')}
-- GitHub: {p.get('github')}
-- Portfolio / Website: {p.get('portfolio')}
-- Total Experience: {p.get('experience_years')}
-- Primary Skills: {p.get('skills')}
-- Summary / Cover Letter: {p.get('about')}
+- Location / Address: {location}
+- LinkedIn: {linkedin}
+- GitHub: {github}
+- Portfolio / Website: {portfolio}
+- Total Experience: {experience}
+- Primary Skills: {skills}
+- Summary / Cover Letter: {about}
 - Notice Period: {notice}
 - Current CTC / Salary: {current_salary}
 - Expected CTC / Salary: {expected_salary}
@@ -225,7 +329,7 @@ Candidate Profile Details:
 - Visa Sponsorship: {visa}
 
 Resume File Path:
-{resume_file}
+{resume_block}
 
 Instructions for the Application:
 1. Navigate directly to {job_url}.
@@ -234,10 +338,10 @@ Instructions for the Application:
 4. Fill in all standard personal details:
    - Full Name, First Name, Last Name
    - Email address, Phone number
-   - Current city / location: {p.get('location')}
+   - Current city / location: {location}
    - LinkedIn and GitHub URLs
 5. When encountering a file upload button or input for 'Resume', 'CV', or 'Curriculum Vitae', upload the resume from:
-   {resume_file}
+   {resume_block}
 6. Answer screening questions accurately using ONLY the candidate profile above:
    - Work authorization / right to work -> {work_auth}
    - Visa sponsorship -> {visa}
@@ -256,6 +360,45 @@ Instructions for the Application:
 10. Once confirmed, conclude with a brief summary of actions taken and final submission status.
 """
         return prompt.strip()
+
+    def _browser_profile_kwargs(self) -> dict:
+        """BrowserProfile kwargs so AI runs share proxy, profile, and Turnstile patch."""
+        kwargs = {
+            "headless": bool(self.headless),
+            "keep_alive": False,
+            "enable_default_extensions": False,
+            "args": ["--no-sandbox", "--disable-blink-features=AutomationControlled"],
+        }
+        udd = os.getenv("BROWSER_USE_USER_DATA_DIR", "").strip()
+        if not udd:
+            udd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "browser_use_profile")
+        kwargs["user_data_dir"] = udd
+        proxy = os.getenv("PLAYWRIGHT_PROXY", "").strip()
+        if proxy:
+            try:
+                from browser_use.browser.profile import ProxySettings
+                kwargs["proxy"] = ProxySettings(server=proxy)
+            except Exception:
+                kwargs["proxy"] = {"server": proxy}
+        ext_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               "extensions", "turnstile_patcher")
+        if os.path.isfile(os.path.join(ext_dir, "manifest.json")):
+            kwargs["args"].append(f"--load-extension={ext_dir}")
+        exe = os.getenv("BROWSER_USE_CHROMIUM_PATH", "").strip()
+        if exe:
+            kwargs["executable_path"] = exe
+        return kwargs
+
+    def _build_browser_session(self):
+        """Create a BrowserSession with persistent profile/proxy/Turnstile support."""
+        if BrowserProfile is None or BrowserSession is None:
+            return None
+        try:
+            profile = BrowserProfile(**self._browser_profile_kwargs())
+            return BrowserSession(browser_profile=profile)
+        except Exception as exc:
+            print(f"[BrowserUse] Could not create persistent browser session (using defaults): {str(exc)[:140]}")
+            return None
 
     async def apply_async(
         self,
@@ -300,13 +443,34 @@ Instructions for the Application:
 
         available_files = [self.resume_path] if os.path.exists(self.resume_path) else []
 
+        browser_session = self._build_browser_session()
         step_counter = [0]
         last_screenshot_b64 = [""]
         async def on_step(state, output, step_idx):
             step_counter[0] += 1
-            cur_state = getattr(output, "current_state", None)
-            thought = (cur_state or {}).get("thought", "") if isinstance(cur_state, dict) else getattr(cur_state, "thought", "")
+            # browser-use 0.9.7 exposes thinking/next_goal/evaluation_previous_goal
+            # (and a current_state property returning AgentBrain with .thinking).
+            thought = ""
+            for _attr in ("thinking", "next_goal", "evaluation_previous_goal", "memory"):
+                _val = getattr(output, _attr, None)
+                if _val:
+                    thought = str(_val)
+                    break
+            if not thought:
+                cur_state = getattr(output, "current_state", None)
+                if isinstance(cur_state, dict):
+                    thought = str(cur_state.get("thinking") or cur_state.get("thought") or "")
+                elif cur_state is not None:
+                    thought = str(getattr(cur_state, "thinking", "") or getattr(cur_state, "thought", ""))
             print(f"  [Step {step_counter[0]}] {str(thought or '')[:100]}")
+            # Dry run: block submit-like clicks/form submits inside the page itself.
+            if self.dry_run and browser_session is not None:
+                try:
+                    _page = await browser_session.get_current_page()
+                    if _page is not None:
+                        await _page.evaluate(_DRY_RUN_GUARD_JS)
+                except Exception:
+                    pass
             # Keep the latest browser screenshot as a fallback proof source.
             try:
                 shot = getattr(state, "screenshot", None)
@@ -327,7 +491,7 @@ Instructions for the Application:
                     api_key=api_key,
                     temperature=0.2
                 )
-                agent = Agent(
+                agent_kwargs = dict(
                     task=task_prompt,
                     llm=llm,
                     use_vision=True,
@@ -338,8 +502,11 @@ Instructions for the Application:
                     sensitive_data={
                         "email": self.profile.get("email", ""),
                         "phone": self.profile.get("phone", "")
-                    }
+                    },
                 )
+                if browser_session is not None:
+                    agent_kwargs["browser_session"] = browser_session
+                agent = Agent(**agent_kwargs)
 
                 # Run agent loop
                 history = await agent.run(max_steps=18)
@@ -352,18 +519,23 @@ Instructions for the Application:
                 final_result = history.final_result() if hasattr(history, "final_result") else ""
                 result_text = str(final_result).strip() if final_result is not None else ""
                 lower_text = result_text.lower()
+
+                # A provider/auth error can end the run without raising; rotate keys.
+                if _looks_like_key_error(result_text) and key_idx < len(keys) - 1:
+                    print(f"⚠️ [BrowserUse] Gemini key #{key_idx + 1}/{len(keys)} rejected in result — rotating to next key.")
+                    continue
+
                 # browser-use can mark history "done" after repeated API/auth failures,
-                # CAPTCHA walls, or an explicit "could not submit" narrative — require a
-                # real submission confirmation before recording an Applied row.
+                # CAPTCHA walls, or a negated submission narrative — require a real
+                # affirmative confirmation before recording an Applied row.
                 agent_failed = (
                     not result_text
-                    or any(p in lower_text for p in _SUBMISSION_FAILURE_PHRASES)
-                    or (step_counter[0] == 0 and
-                        not any(p in lower_text for p in _SUBMISSION_CONFIRM_PHRASES))
+                    or _is_submission_failure(result_text)
+                    or (step_counter[0] == 0 and not _has_submission_confirmation(result_text))
                 )
                 confirmed = (
                     is_done and not agent_failed and not self.dry_run
-                    and any(p in lower_text for p in _SUBMISSION_CONFIRM_PHRASES)
+                    and _has_submission_confirmation(result_text)
                 )
 
                 # A dry run never submitted anything, so it must not be recorded as applied
@@ -402,12 +574,7 @@ Instructions for the Application:
 
             except Exception as e:
                 err_text = str(e)
-                err_lower = err_text.lower()
-                retryable_key_error = any(p in err_lower for p in (
-                    "api key not valid", "api_key_invalid", "401", "403", "429",
-                    "quota", "rate limit", "permission denied", "unauthorized",
-                ))
-                if retryable_key_error and key_idx < len(keys) - 1:
+                if _looks_like_key_error(err_text) and key_idx < len(keys) - 1:
                     print(f"⚠️ [BrowserUse] Gemini key #{key_idx + 1}/{len(keys)} rejected — rotating to next key.")
                     continue
                 print(f"⚠️ [BrowserUse] Execution error: {e}")
@@ -496,7 +663,7 @@ Instructions for the Application:
         main_mod = sys.modules.get("main")
         if main_mod is not None and hasattr(main_mod, "log_job"):
             try:
-                main_mod.log_job(url, role, True, full_note)
+                main_mod.log_job(url, role, True, full_note, company=company or None)
                 return
             except Exception as e:
                 print(f"[BrowserUseApplier] Error recording applied job: {e}")
@@ -512,7 +679,8 @@ Instructions for the Application:
                             receipts = data
                     except Exception:
                         receipts = []
-                receipts.append({"url": url, "role": role, "note": full_note, "ts": time.time()})
+                receipts.append({"url": url, "role": role, "company": company or "",
+                                 "note": full_note, "ts": time.time()})
                 tmp = f"{RECEIPT_FILE}.{os.getpid()}.tmp"
                 with open(tmp, "w", encoding="utf-8") as f:
                     json.dump(receipts[-200:], f, indent=2)

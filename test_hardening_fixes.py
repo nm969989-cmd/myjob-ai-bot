@@ -21,7 +21,7 @@ import turnstile_patch
 
 @pytest.mark.parametrize("url,expected", [
     ("https://careers.smartrecruiters.com/AcmeCorp/jobs/1", "sr:acmecorp"),
-    ("https://jobs.icims.com/jobs/123/job", "icims:jobs"),
+    ("https://jobs.icims.com/jobs/123/job", ""),
     ("https://acme.teamtailor.com/jobs/42", "tt:acme"),
     ("https://acme.recruitee.com/o/engineer", "recruitee:acme"),
     ("https://acme.successfactors.eu/careers/job/1", "sf:acme"),

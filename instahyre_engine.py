@@ -3,10 +3,99 @@ import time
 import random
 import os
 import json
+import re
 from playwright.sync_api import sync_playwright
 
 from playwright_stealth import stealth_sync
 from bot_features import wait_for_otp
+
+
+def _md_escape(text):
+    """Escape Telegram Markdown special characters in untrusted job text."""
+    return re.sub(r"([_*`\[\]])", r"\\\1", str(text or ""))
+
+
+def _extract_job_url(card, page) -> str:
+    """Best-effort URL for the currently opened Instahyre job card."""
+    try:
+        href = card.locator("a").first.get_attribute("href")
+        if href:
+            if href.startswith("http"):
+                return href
+            return "https://www.instahyre.com" + (href if href.startswith("/") else "/" + href)
+    except Exception:
+        pass
+    try:
+        if "instahyre.com" in (page.url or ""):
+            return page.url
+    except Exception:
+        pass
+    return "https://www.instahyre.com/candidate/opportunities/"
+
+
+def _default_instahyre_guard(job_url, job_title, job_company, bot=None, chat_id=None):
+    """Per-job company-cap + approval gate for Instahyre live submissions.
+
+    Returns ``(allowed: bool, reason: str)``. Fails closed when approval is
+    required and the approval mechanism errors.
+    """
+    try:
+        from application_tracker import check_company_cap
+        ok, reason = check_company_cap(job_url, company=job_company)
+        if not ok:
+            print(f"[Instahyre] Company cap skipped {job_title} @ {job_company}: {reason}")
+            return False, reason
+    except Exception as exc:
+        print(f"[Instahyre] Cap check failed (fail-open): {str(exc)[:120]}")
+
+    need_approval = False
+    try:
+        import apply_approval
+        need_approval = bool(apply_approval.approval_required())
+        if need_approval:
+            req = apply_approval.create_request(
+                job_url, title=str(job_title or "")[:120],
+                company=str(job_company or "")[:120])
+            if bot and chat_id:
+                apply_approval.send_telegram_preview(
+                    bot, chat_id, req,
+                    caption=(f"📝 Approve Instahyre application?\n{job_title} @ {job_company}\n\n"
+                             "Tap Approve to submit or Skip to leave it unsubmitted."))
+            else:
+                print(f"[Instahyre] Approval required (id={req.id}) for {job_title} @ {job_company} "
+                      f"— approve via dashboard within {int(req.remaining_sec)}s")
+            decision = apply_approval.wait_for_decision(req)
+            if decision != "approve":
+                reason = ("Approval skipped by user" if decision == "skip"
+                          else "Approval timed out (not submitted)")
+                print(f"[Instahyre] {reason}: {job_title} @ {job_company}")
+                return False, reason
+    except Exception as exc:
+        print(f"[Instahyre] Approval error: {str(exc)[:120]}")
+        if need_approval:
+            return False, "Approval system error (not submitted)"
+    return True, ""
+
+
+def _default_record_applied(job: dict) -> None:
+    """Route an Instahyre submission through the shared accounting funnel."""
+    url = str(job.get("url") or "")
+    title = str(job.get("title") or "Instahyre Job")
+    company = str(job.get("company") or "")
+    main_mod = sys.modules.get("main")
+    if main_mod is not None and hasattr(main_mod, "log_job"):
+        try:
+            main_mod.log_job(url, title, True, f"Instahyre mass-apply — {company}"[:180],
+                             company=company or None, source="instahyre")
+            return
+        except Exception as exc:
+            print(f"[Instahyre] log_job failed: {str(exc)[:120]}")
+    try:
+        from application_tracker import record_application
+        record_application(url, title=title, company=company,
+                           source="instahyre", note="Instahyre mass-apply")
+    except Exception as exc:
+        print(f"[Instahyre] Tracker record failed: {str(exc)[:120]}")
 
 def human_scroll(page):
     """Simulates a human scrolling up and down the page while reading."""
@@ -127,8 +216,8 @@ def send_instahyre_results_telegram(applied_jobs_list, total_found, success):
         if applied_jobs_list:
             msg += "💼 *Applied To:*\n"
             for i, job in enumerate(applied_jobs_list[:20]):
-                title = job.get("title", "Unknown")[:40]
-                company = job.get("company", "Unknown")[:25]
+                title = _md_escape(job.get("title", "Unknown")[:40])
+                company = _md_escape(job.get("company", "Unknown")[:25])
                 msg += f"  {i+1}. {title} — _{company}_\n"
             if len(applied_jobs_list) > 20:
                 msg += f"  _...+{len(applied_jobs_list)-20} more_\n"
@@ -142,19 +231,31 @@ def send_instahyre_results_telegram(applied_jobs_list, total_found, success):
     except Exception as e:
         print(f"[Instahyre] Telegram notification failed: {e}")
 
-def run_instahyre_mass_apply(skills="Software Engineer Fresher", max_applications=20, email=None, password=None):
+def run_instahyre_mass_apply(skills="Software Engineer Fresher", max_applications=20, email=None, password=None,
+                             guard=None, on_applied=None, bot=None, chat_id=None):
     """
     Autonomous engine to log into Instahyre and mass-apply to jobs using human-mimicking behavior.
     Returns (success: bool, message: str, applied_jobs: list)
+
+    Every live submission is gated by ``guard(job_url, title, company)`` (company
+    cap + approval by default) and recorded through ``on_applied`` (shared
+    ``log_job`` accounting funnel by default).
     """
-    # Credentials from params or environment
+    # Credentials from params or environment. Never fall back to a hardcoded
+    # personal address: missing env must fail loudly instead of logging in as
+    # someone else.
     if not email:
-        email = os.getenv("INSTAHYRE_EMAIL", "manojprofessional007@gmail.com")
+        email = os.getenv("INSTAHYRE_EMAIL", "").strip()
     if not password:
         password = os.getenv("INSTAHYRE_PASSWORD")
     
+    if not email:
+        return False, "Instahyre email not set. Use `/instahyre your_email | your_password` in Telegram or set INSTAHYRE_EMAIL.", []
     if not password:
         return False, "Instahyre password not set. Use `/instahyre your_email | your_password` in Telegram.", []
+
+    _guard = guard or (lambda u, t, c: _default_instahyre_guard(u, t, c, bot=bot, chat_id=chat_id))
+    _on_applied = on_applied or _default_record_applied
     
     print(f"[Instahyre] Starting Stealth Mass-Applier Engine for {email}...")
     applied_count = 0
@@ -514,6 +615,11 @@ def run_instahyre_mass_apply(skills="Software Engineer Fresher", max_application
                         human_mouse_wandering(page)
                         human_scroll(page)
                         
+                        # Identify the job URL and run the cap + approval gate
+                        # BEFORE touching any Apply button.
+                        job_url = _extract_job_url(card, page)
+                        guard_result = None
+                        
                         # Look for the Apply button in the popup/details view — try multiple selectors
                         apply_selectors = [
                             "button:has-text('Apply')",
@@ -530,6 +636,16 @@ def run_instahyre_mass_apply(skills="Software Engineer Fresher", max_application
                             try:
                                 apply_btn = page.locator(apply_sel).first
                                 if apply_btn.is_visible(timeout=2000):
+                                    # Cap + approval gate runs only when a real
+                                    # Apply button exists, right before clicking.
+                                    if guard_result is None:
+                                        try:
+                                            guard_result = _guard(job_url, job_title, job_company)
+                                        except Exception as _guard_err:
+                                            guard_result = (False, f"Guard error: {str(_guard_err)[:80]}")
+                                    if not guard_result[0]:
+                                        print(f"[Instahyre] ⏭ Guard blocked {job_title} @ {job_company}: {guard_result[1]}")
+                                        break
                                     apply_btn.hover()
                                     time.sleep(random.uniform(1.0, 2.5))
                                     
@@ -543,11 +659,29 @@ def run_instahyre_mass_apply(skills="Software Engineer Fresher", max_application
                                     
                                     apply_btn.click()
                                     applied_count += 1
-                                    applied_jobs_list.append({
+                                    job_record = {
                                         "title": job_title,
                                         "company": job_company,
-                                    })
+                                        "url": job_url,
+                                    }
+                                    applied_jobs_list.append(job_record)
                                     print(f"[Instahyre] ✅ Successfully applied to job #{applied_count}: {job_title}")
+                                    # Proof screenshot + shared accounting (CSV, stats,
+                                    # applied_jobs.json, lifecycle tracker).
+                                    try:
+                                        os.makedirs("screenshots", exist_ok=True)
+                                        _proof_src = os.path.join(
+                                            "screenshots", f"instahyre_{int(time.time())}.png")
+                                        page.screenshot(path=_proof_src)
+                                        import proof_store
+                                        proof_store.record_screenshot(
+                                            job_url, _proof_src, "applied")
+                                    except Exception as _proof_err:
+                                        print(f"[Instahyre] Proof screenshot skipped: {str(_proof_err)[:80]}")
+                                    try:
+                                        _on_applied(dict(job_record))
+                                    except Exception as _acc_err:
+                                        print(f"[Instahyre] Accounting failed: {str(_acc_err)[:120]}")
                                     applied = True
                                     time.sleep(random.uniform(5, 10)) # Human reading the success message
                                     

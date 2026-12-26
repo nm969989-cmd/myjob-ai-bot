@@ -1232,12 +1232,14 @@ def outcome_skill_feedback(profile=None, path=None):
 _ATS_COMPANY_PATTERNS = (
     ("gh", re.compile(r"^(?:job-boards|boards|boards-api)\.greenhouse\.io$", re.I),
      re.compile(r"^/(?:v1/boards/|embed/)?(?:jobs/)?(?:embed/)?([A-Za-z0-9_-]+)", re.I)),
-    ("lever", re.compile(r"^jobs\.lever\.co$", re.I),
+    ("lever", re.compile(r"^jobs(?:\.eu)?\.lever\.co$", re.I),
      re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
     ("ashby", re.compile(r"^jobs\.ashbyhq\.com$", re.I),
      re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
     ("sr", re.compile(r"^(?:careers|jobs)\.smartrecruiters\.com$", re.I),
      re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
+    # Company-scoped iCIMS portals: careers-<company>.icims.com / jobs-<company>.icims.com
+    ("icims", re.compile(r"^(?:careers|jobs)-([A-Za-z0-9_-]+)\.icims\.com$", re.I), None),
     ("icims", re.compile(r"^(?:careers|jobs)\.icims\.com$", re.I),
      re.compile(r"^/([A-Za-z0-9_-]+)", re.I)),
     ("wd", re.compile(r"^([A-Za-z0-9_-]+)\.wd\d+\.myworkdayjobs\.com$", re.I), None),
@@ -1256,6 +1258,26 @@ _SHARED_WORKDAY_HOSTS = frozenset({"jobs.myworkdayjobs.com", "myworkdayjobs.com"
 _GH_EMBED_HOSTS = frozenset({"boards.greenhouse.io", "job-boards.greenhouse.io"})
 _SLUG_RE = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 _TWO_PART_TLDS = (".co.in", ".co.uk", ".com.au", ".co.nz", ".org.in", ".net.in", ".com.br")
+# Path segments that are portal endpoints, not company slugs (e.g. jobs.icims.com/jobs/123).
+_GENERIC_ATS_SLUGS = frozenset({
+    "jobs", "job", "careers", "career", "apply", "login", "signin", "sign-in",
+    "embed", "search", "home", "v1", "boards", "board", "api", "postings",
+})
+# Aggregators host many unrelated employers under one domain. The hostname (or
+# even the first path segment) cannot identify the company, so falling back to
+# ``linkedin:com`` would make the per-company cap behave as "2 per platform".
+_AGGREGATOR_DOMAINS = (
+    "linkedin.com", "wellfound.com", "wellfound.io", "naukri.com", "instahyre.com",
+    "cutshort.io", "remoteok.com", "indeed.com", "glassdoor.com", "glassdoor.co.in",
+    "monster.com", "dice.com", "foundit.in", "hirist.tech", "simplyhired.com",
+    "ziprecruiter.com", "upwork.com", "angellist.com", "ycombinator.com",
+)
+# Multi-tenant ATS domains where the company must come from the subdomain/path.
+_SHARED_ATS_DOMAINS = (
+    "greenhouse.io", "lever.co", "ashbyhq.com", "smartrecruiters.com", "icims.com",
+    "myworkdayjobs.com", "workable.com", "jobvite.com", "bamboohr.com",
+    "teamtailor.com", "recruitee.com", "successfactors.com", "successfactors.eu",
+)
 _COMPANY_STATUS_SET = {"applied", "screening", "interview", "offer", "rejected", "ghosted", "withdrawn"}
 _COMPANY_DATE_FORMATS = (
     "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
@@ -1263,14 +1285,28 @@ _COMPANY_DATE_FORMATS = (
 )
 
 
+def _host_in_domains(host: str, domains) -> bool:
+    host = (host or "").lower().strip(".")
+    return any(host == d or host.endswith("." + d) for d in domains)
+
+
+def _company_slug_key(company: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "", str(company or "").lower())
+    return f"c:{slug}" if slug else ""
+
+
 def canonical_company_key(url: str, company: str = "") -> str:
     """Return a stable company identity for an ATS or direct career URL.
 
     ATS board slugs are essential here: dozens of distinct employers share
     ``job-boards.greenhouse.io``, so hostname-only grouping would merge them.
+    Aggregators (LinkedIn, Naukri, Instahyre, ...) and shared ATS portals that
+    do not expose a company slug return ``""`` (or an explicit company key)
+    instead of collapsing every employer into one platform-wide cap key.
     """
     host = ""
     path = ""
+    parts = None
     try:
         parts = urlsplit(str(url or "").strip())
         host = (parts.hostname or "").lower().strip(".")
@@ -1285,7 +1321,7 @@ def canonical_company_key(url: str, company: str = "") -> str:
         for k, v in parse_qsl(parts.query):
             if k.lower() == "for" and _SLUG_RE.match(v.strip()):
                 return f"gh:{v.strip().lower()}"
-        return "gh:embed"
+        return _company_slug_key(company)
 
     # Workday's shared aggregator host puts the company in /en-US/<Company>/...
     if host in _SHARED_WORKDAY_HOSTS:
@@ -1293,21 +1329,33 @@ def canonical_company_key(url: str, company: str = "") -> str:
         for seg in segs[1:]:
             if seg.lower() not in ("en-us", "job", "jobs"):
                 return f"wd:{seg.lower()}"
-        return "wd:shared"
+        return _company_slug_key(company)
 
     for prefix, host_re, path_re in _ATS_COMPANY_PATTERNS:
         m = host_re.match(host)
         if not m:
             continue
         if path_re is None:
-            return f"{prefix}:{(m.group(1) or '').lower()}"
+            slug = (m.group(1) or "").strip().lower()
+            if slug and slug not in _GENERIC_ATS_SLUGS:
+                return f"{prefix}:{slug}"
+            continue
         if path_re:
             sm = path_re.match(path)
             if sm and sm.group(1):
-                return f"{prefix}:{sm.group(1).lower()}"
+                slug = sm.group(1).strip().lower()
+                if slug and slug not in _GENERIC_ATS_SLUGS:
+                    return f"{prefix}:{slug}"
+
+    # Generic aggregators and shared ATS hosts whose URL has no company slug:
+    # the URL alone cannot identify an employer. Use the explicit company when
+    # the caller has it, otherwise return "" so the cap fails open per-job
+    # instead of blocking every other employer on the same platform.
+    if host and (_host_in_domains(host, _AGGREGATOR_DOMAINS)
+                 or _host_in_domains(host, _SHARED_ATS_DOMAINS)):
+        return _company_slug_key(company)
     if not host:
-        slug = re.sub(r"[^a-z0-9]+", "", str(company or "").lower())
-        return f"c:{slug}" if slug else ""
+        return _company_slug_key(company)
     for junk in ("www.", "careers.", "jobs.", "apply.", "job-boards."):
         if host.startswith(junk):
             host = host[len(junk):]
@@ -1327,6 +1375,33 @@ def _parse_company_date(raw: str):
     return None
 
 
+def _tracker_company_lookup() -> dict:
+    """Map normalized/raw job URLs to the company recorded in the tracker.
+
+    CSV rows only store a URL, so aggregator rows (whose URL has no company
+    slug) need the tracker's company metadata to be counted against the right
+    employer. Failures are non-fatal: the cap falls back to URL-only keys.
+    """
+    lookup = {}
+    try:
+        store = _load()
+    except Exception:
+        return lookup
+    for rec in (store.get("applications") or {}).values():
+        if not isinstance(rec, dict):
+            continue
+        comp = str(rec.get("company") or "").strip()
+        if not comp:
+            continue
+        for u in [rec.get("url")] + list(rec.get("url_keys") or []):
+            if not u:
+                continue
+            key = str(u).strip().split("?")[0].rstrip("/")
+            if key:
+                lookup[key] = comp
+    return lookup
+
+
 def recent_company_applications(
     company_key: str,
     window_days: float = 7.0,
@@ -1342,6 +1417,7 @@ def recent_company_applications(
     try:
         cutoff = datetime.now() - timedelta(days=float(window_days))
         seen_urls = set()
+        company_lookup = _tracker_company_lookup()
         with open(csv_path, "r", encoding="utf-8", errors="replace") as f:
             rows = list(csv.reader(f))
         count = 0
@@ -1352,9 +1428,16 @@ def recent_company_applications(
             canonical_status = (get_status(row_url) or "").lower() or status.lower()
             if canonical_status not in _COMPANY_STATUS_SET:
                 continue
-            if canonical_company_key(row_url) != company_key:
-                continue
             dedup_key = row_url.split("?")[0].rstrip("/")
+            row_company = company_lookup.get(dedup_key, "")
+            if not row_company:
+                try:
+                    _norm = normalize_url(row_url).split("?")[0].rstrip("/")
+                    row_company = company_lookup.get(_norm, "")
+                except Exception:
+                    row_company = ""
+            if canonical_company_key(row_url, row_company) != company_key:
+                continue
             if dedup_key in seen_urls:
                 continue
             parsed = _parse_company_date(date_str)

@@ -51,6 +51,11 @@ ats_boards.json
 ats_feed_state.json
 pending_approvals.json
 
+# Instahyre runtime browser profile (session cookies, disk space)
+instahyre_profile/
+# Persistent browser-use AI applier profile
+browser_use_profile/
+
 # Application lifecycle tracker (funnel, follow-ups, interviews)
 application_tracker.json
 

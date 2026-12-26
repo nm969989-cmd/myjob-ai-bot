@@ -551,6 +551,22 @@ def _notify_retry_rate_limit(job_url):
         pass
 
 
+def _last_apply_outcome():
+    """Outcome of the most recent run_playwright_apply() on this thread.
+
+    The retry worker uses this to distinguish an intentional skip (approval
+    declined / company cap) from an ordinary failure so it never re-enqueues
+    a job the user or the cap just rejected.
+    """
+    if getattr(_APPLY_LOCAL, "approval_skipped", False):
+        return {"outcome": "approval_skipped",
+                "reason": getattr(_APPLY_LOCAL, "approval_reason", "") or "Approval not granted"}
+    if getattr(_APPLY_LOCAL, "blocked_by_cap", False):
+        return {"outcome": "blocked_by_cap",
+                "reason": getattr(_APPLY_LOCAL, "blocked_reason", "") or "Company cap reached"}
+    return {}
+
+
 def retry_worker_loop():
     """
     Dedicated retry scheduler — independent of Telegram channel scraping,
@@ -571,6 +587,7 @@ def retry_worker_loop():
                     on_rate_limit=_notify_retry_rate_limit,
                     is_busy=lambda: bool(playwright_active),
                     max_per_cycle=3,
+                    outcome_fn=_last_apply_outcome,
                 )
         except Exception as re_err:
             print(f"[Retry Worker] Loop error (non-fatal): {str(re_err)[:120]}")
@@ -593,6 +610,16 @@ def _ats_feed_is_seen_url(url: str) -> bool:
 
 def _ats_feed_notify(job: dict):
     try:
+        _url = str(job.get("url") or "")
+        _title = str(job.get("title") or "ATS Job")
+        _company = str(job.get("company") or "")
+        # Record alerts so they appear in stats_daily.json / CSV without being
+        # counted as applications.
+        try:
+            log_job(_url, _title, False, "ATS Direct Match alert", company=_company or None,
+                    source="ats_feed", status_label="Alerted")
+        except Exception as _log_err:
+            print(f"[ATS Feed] Alert log failed: {str(_log_err)[:80]}")
         _chat = load_chat_id()
         if bot and _chat:
             msg = (
@@ -600,7 +627,8 @@ def _ats_feed_notify(job: dict):
                 f"💻 *Role:* {job.get('title', '')}\n"
                 f"🏢 *Company:* {job.get('company', '')}\n"
                 f"📍 *Location:* {job.get('location') or 'Not specified'}\n\n"
-                f"🔗 _Direct ATS link (no aggregator Cloudflare) — added to apply queue._"
+                f"🔗 {_url}\n\n"
+                f"_Direct ATS link (no aggregator Cloudflare) — added to apply queue._"
             )
             bot.send_message(_chat, msg[:4096], parse_mode=None)
     except Exception as _fe:
@@ -639,15 +667,22 @@ def ats_board_feed_loop():
         try:
             if _ats_feed_enabled() and not playwright_active and retry_fallback.cooldown_remaining() <= 0:
                 def _enqueue_if_cap_allows(url):
+                    """Return True only when the job was actually queued.
+
+                    ``poll_and_enqueue`` marks a job seen / counts it enqueued /
+                    notifies only for a truthy return; returning False on a cap
+                    block keeps the job eligible after the cap window expires.
+                    """
                     try:
                         from application_tracker import check_company_cap
                         _ok, _reason = check_company_cap(url)
                         if not _ok:
                             print(f"[ATS Feed] Cap skipped {url[:80]}: {_reason}")
-                            return
+                            return False
                     except Exception as _cap_err:
                         print(f"[ATS Feed] Cap check failed (fail-open): {str(_cap_err)[:120]}")
                     application_queue.put(url)
+                    return True
 
                 stats = poll_and_enqueue(
                     enqueue_fn=_enqueue_if_cap_allows,
@@ -1288,7 +1323,7 @@ def analyze_form_with_gemini(form_html, profile_data, screenshot_bytes=None, job
     10. SUCCESS PAGE: If this looks like a "Thank you" / "Application submitted" confirmation page, return all empty lists and null for submit_selector.
     11. ERROR/LOGIN PAGE: If this is a 404, access denied, or login-required page, return all empty lists and null for submit_selector.
     12. FILE UPLOAD: If you see input[type='file'] (especially for Resume/CV), ALWAYS include it in file_fields. CRITICAL for application success.
-    13. SUBMIT BUTTON: Always include the submit/next/continue button selector in submit_selector if a form is present.
+    13. SUBMIT BUTTON: Prefer the final Submit / Submit Application / Apply / Finish button for submit_selector. Use Next/Continue only when no final submit button exists on this step.
     14. OTP/VERIFICATION CODE: If the form is asking for a verification code (e.g. sent to email/phone), output exactly: __OTP_REQUEST__:<company_name_or_domain> for its value.
     15. ACCOUNT CREATION/LOGIN: If the form requires creating a password or logging in, output exactly: __GENERATE_PASSWORD__ for the password field.
     16. BLOG COMMENTS & NEWSLETTERS: If the page is a blog post or job aggregator and the ONLY form present is a "Leave a Reply", "Post Comment", or "Subscribe" form (typically asking for name, email, url, and comment), DO NOT map it! Return empty fields and null submit_selector. ONLY map real job application forms.
@@ -2294,18 +2329,29 @@ def _canonical_ats_url(url: str) -> str:
         return url
 
 
-def _cap_check_url_and_canonical(url: str, force: bool = False, canonical: str = "") -> tuple[bool, str]:
-    """Enforce the company cap on both the raw URL and its canonical ATS URL."""
+def _cap_check_url_and_canonical(url: str, force: bool = False, canonical: str = "",
+                                 company: str = "") -> tuple[bool, str]:
+    """Enforce the company cap on the canonical ATS URL first, then the raw URL.
+
+    Checking the canonical employer first prevents an aggregator/career-page
+    link from being blocked (or allowed) by its own platform-wide host key.
+    """
     if force:
         return True, ""
     try:
         from application_tracker import check_company_cap
-        ok, reason = check_company_cap(url)
-        if not ok:
-            return False, reason
         canonical = canonical or _canonical_ats_url(url)
-        if canonical and canonical != url:
-            return check_company_cap(canonical)
+        targets = []
+        if canonical:
+            targets.append(canonical)
+        if url and url != canonical:
+            targets.append(url)
+        if not targets:
+            targets = [url]
+        for target in targets:
+            ok, reason = check_company_cap(target, company=company)
+            if not ok:
+                return False, reason
         return True, ""
     except Exception as exc:
         print(f"[CompanyCap] Check failed (fail-open): {str(exc)[:120]}")
@@ -2313,7 +2359,7 @@ def _cap_check_url_and_canonical(url: str, force: bool = False, canonical: str =
 
 
 def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False, force=False,
-                         require_approval=None):
+                         require_approval=None, company="", job_title=""):
     """
     Public wrapper that guarantees `playwright_active` resets and that EVERY
     unsubmitted outcome (including early Cloudflare/Akamai/network/AI-mapping
@@ -2329,13 +2375,17 @@ def run_playwright_apply(job_url, job_description="", prefer_paid_captcha=False,
     _APPLY_LOCAL.approval_reason = ""
     _APPLY_LOCAL.approval_done_for = ""
     _APPLY_LOCAL.canonical_apply_url = ""
+    _APPLY_LOCAL.original_apply_url = job_url
+    _APPLY_LOCAL.company = company or ""
+    _APPLY_LOCAL.job_title = job_title or ""
     apply_url = _canonical_ats_url(job_url)
     _APPLY_LOCAL.canonical_apply_url = apply_url
     if apply_url != job_url:
         print(f"[ATS Resolver] Canonical ATS URL: {job_url[:90]} -> {apply_url[:90]}")
-    # Check cap on BOTH the submitted URL and its canonical ATS URL so an
+    # Check cap on the canonical ATS URL first, then the submitted URL so an
     # aggregator/career-page link cannot bypass the employer's quota.
-    _cap_ok, _cap_reason = _cap_check_url_and_canonical(job_url, force=force, canonical=apply_url)
+    _cap_ok, _cap_reason = _cap_check_url_and_canonical(
+        job_url, force=force, canonical=apply_url, company=company)
     if not _cap_ok:
         _APPLY_LOCAL.blocked_by_cap = True
         _APPLY_LOCAL.blocked_reason = _cap_reason
@@ -3919,75 +3969,89 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
                         except:
                             pass
                         
-                # ── Human-in-the-loop pre-submit approval (F1) ──
-                # Pause the owning Playwright thread before clicking Submit.
-                # Telegram + dashboard handlers only set a threading.Event and
-                # never touch the page object from another thread.
-                # NOTE: the global _APPLY_LOCK stays held here because the live
-                # Playwright page/profile belongs to this thread; APPLY_APPROVAL_TIMEOUT
-                # (default 180s) bounds how long the rest of the queue is paused.
-                _need_approval = False
-                try:
-                    import apply_approval
-                    _need_approval = (apply_approval.approval_required()
-                                      if require_approval is None else bool(require_approval))
-                    # One approval per application even on multi-step forms.
-                    if getattr(_APPLY_LOCAL, "approval_done_for", "") == job_url:
-                        _need_approval = False
-                    if _need_approval:
-                        _APPLY_LOCAL.approval_done_for = job_url
-                        _company = ""
-                        try:
-                            from application_tracker import canonical_company_key
-                            _company = canonical_company_key(job_url)
-                        except Exception:
-                            pass
-                        _req = apply_approval.create_request(
-                            job_url,
-                            title=(job_description[:80] if job_description else ""),
-                            company=_company,
-                        )
-                        _proof_src = (filled_screenshot_path
-                                      if os.path.isfile(filled_screenshot_path) else None)
-                        if _proof_src:
-                            try:
-                                import proof_store
-                                _req.proof_file = proof_store.record_screenshot(job_url, _proof_src, "preview")
-                            except Exception:
-                                pass
-                        if bot and active_chat_id:
-                            apply_approval.send_telegram_preview(
-                                bot, active_chat_id, _req, proof_path=_proof_src or "",
-                                caption=(f"📝 Approve application?\n{_req.title or job_url[:80]}\n\n"
-                                         "Review the filled form below, then tap Approve or Skip."),
-                            )
-                        print(f"[Approval] Waiting for decision on {job_url[:80]} (id={_req.id})")
-                        _decision = apply_approval.wait_for_decision(
-                            _req, keep_alive=lambda: page.title()
-                        )
-                        if _decision != "approve":
-                            _APPLY_LOCAL.approval_skipped = True
-                            _APPLY_LOCAL.approval_reason = (
-                                "Approval skipped by user" if _decision == "skip"
-                                else "Approval timed out (not submitted)"
-                            )
-                            print(f"[Approval] {_APPLY_LOCAL.approval_reason}: {job_url[:80]}")
-                            return False
-                        print(f"[Approval] Approved by {_req.decided_by}: {job_url[:80]}")
-                except Exception as _approval_err:
-                    print(f"[Approval] Approval system error: {str(_approval_err)[:120]}")
-                    if _need_approval:
-                        # Fail closed: never submit when approval was requested
-                        # but the approval mechanism itself failed.
-                        _APPLY_LOCAL.approval_skipped = True
-                        _APPLY_LOCAL.approval_reason = "Approval system error (not submitted)"
-                        return False
-
                 if submit_selector:
                     # Translate jQuery-like :contains() to Playwright's native :has-text()
                     playwright_selector = submit_selector
                     if ":contains(" in playwright_selector:
                         playwright_selector = playwright_selector.replace(":contains(", ":has-text(")
+
+                    # ── Human-in-the-loop pre-submit approval (F1) ──
+                    # Gate only the click that can actually submit, immediately
+                    # before it happens. Intermediate Next/Continue steps are not
+                    # prompted; the final submit is. Telegram + dashboard handlers
+                    # only set a threading.Event and never touch the page object.
+                    # NOTE: the global _APPLY_LOCK stays held here because the live
+                    # Playwright page/profile belongs to this thread; APPLY_APPROVAL_TIMEOUT
+                    # (default 180s) bounds how long the rest of the queue is paused.
+                    _need_approval = False
+                    try:
+                        import apply_approval
+                        _need_approval = (apply_approval.approval_required()
+                                          if require_approval is None else bool(require_approval))
+                        # One approval per application even on multi-step forms.
+                        if getattr(_APPLY_LOCAL, "approval_done_for", "") == job_url:
+                            _need_approval = False
+                        _sel_lower = str(playwright_selector or "").lower()
+                        _is_intermediate = bool(re.search(
+                            r"\b(next|continue|proceed|save|previous|back|more)\b", _sel_lower))
+                        if _is_intermediate and step < 4:
+                            _need_approval = False
+                        if _need_approval:
+                            _APPLY_LOCAL.approval_done_for = job_url
+                            _title = str(getattr(_APPLY_LOCAL, "job_title", "") or "").strip()
+                            if not _title and (job_description or "").strip():
+                                _title = str(job_description).strip().splitlines()[0][:80]
+                            _company = str(getattr(_APPLY_LOCAL, "company", "") or "").strip()
+                            if not _company:
+                                try:
+                                    from application_tracker import canonical_company_key
+                                    _company = canonical_company_key(job_url)
+                                except Exception:
+                                    pass
+                            _req = apply_approval.create_request(
+                                job_url,
+                                title=_title,
+                                company=_company,
+                            )
+                            _proof_src = (filled_screenshot_path
+                                          if os.path.isfile(filled_screenshot_path) else None)
+                            if _proof_src:
+                                try:
+                                    import proof_store
+                                    _req.proof_file = proof_store.record_screenshot(job_url, _proof_src, "preview")
+                                except Exception:
+                                    pass
+                            if bot and active_chat_id:
+                                apply_approval.send_telegram_preview(
+                                    bot, active_chat_id, _req, proof_path=_proof_src or "",
+                                    caption=(f"📝 Approve application?\n{_req.title or job_url[:80]}\n\n"
+                                             "Review the filled form below, then tap Approve or Skip."),
+                                )
+                            else:
+                                print(f"[Approval] No Telegram configured — approve via dashboard "
+                                      f"(id={_req.id}, url={job_url[:80]}) within "
+                                      f"{int(_req.remaining_sec)}s")
+                            print(f"[Approval] Waiting for decision on {job_url[:80]} (id={_req.id})")
+                            _decision = apply_approval.wait_for_decision(
+                                _req, keep_alive=lambda: page.title()
+                            )
+                            if _decision != "approve":
+                                _APPLY_LOCAL.approval_skipped = True
+                                _APPLY_LOCAL.approval_reason = (
+                                    "Approval skipped by user" if _decision == "skip"
+                                    else "Approval timed out (not submitted)"
+                                )
+                                print(f"[Approval] {_APPLY_LOCAL.approval_reason}: {job_url[:80]}")
+                                return False
+                            print(f"[Approval] Approved by {_req.decided_by}: {job_url[:80]}")
+                    except Exception as _approval_err:
+                        print(f"[Approval] Approval system error: {str(_approval_err)[:120]}")
+                        if _need_approval:
+                            # Fail closed: never submit when approval was requested
+                            # but the approval mechanism itself failed.
+                            _APPLY_LOCAL.approval_skipped = True
+                            _APPLY_LOCAL.approval_reason = "Approval system error (not submitted)"
+                            return False
 
                     print(f"[Browser] Clicking submit/next button: {playwright_selector}")
 
@@ -4214,10 +4278,18 @@ Reply ONLY with the text of the answer. No formatting, no quotes.
             except: pass
             try:
                 import proof_store
-                proof_store.record_screenshot(job_url, success_screenshot_path, "applied")
-                _canonical_proof_url = getattr(_APPLY_LOCAL, "canonical_apply_url", "") or job_url
-                if _canonical_proof_url != job_url:
-                    proof_store.record_screenshot(_canonical_proof_url, success_screenshot_path, "applied")
+                # F3: only a confirmed submission earns an "applied" proof. A
+                # filled-but-unconfirmed / no-form run must never overwrite an
+                # earlier successful proof image.
+                if application_submitted:
+                    _orig_proof_url = getattr(_APPLY_LOCAL, "original_apply_url", "") or job_url
+                    _canonical_proof_url = getattr(_APPLY_LOCAL, "canonical_apply_url", "") or job_url
+                    _aliases = []
+                    for _u in (_orig_proof_url, _canonical_proof_url):
+                        if _u and _u != job_url and _u not in _aliases:
+                            _aliases.append(_u)
+                    proof_store.record_screenshot(
+                        job_url, success_screenshot_path, "applied", alias_urls=_aliases)
             except Exception as _ps_ok_err:
                 print(f"[Proof] Screenshot bookkeeping skipped: {_ps_ok_err}")
             
@@ -5895,21 +5967,30 @@ def api_force_scan():
 @app.route("/api/instahyre", methods=["POST"])
 def api_instahyre():
     """Triggers the Instahyre mass-applier engine from the dashboard."""
+    global playwright_active
     chat_id = load_chat_id()
     
     data = request.get_json(silent=True) or {}
     email = data.get('email')
     password = data.get('password')
-    
+
+    # Serialize with Playwright/AI/retry applies: Instahyre drives a live
+    # browser and must hold the same global apply lock.
+    if not _APPLY_LOCK.acquire(blocking=False):
+        return jsonify({"status": "busy",
+                        "message": "Another application run is already active. Try again shortly."}), 409
+    playwright_active = True
+
     if bot and chat_id:
         try: bot.send_message(chat_id, "🚀 Instahyre Campaign Launched!\n\nThe stealth engine has started in the background. It will automatically apply to 20 Fresher Software Engineer roles. Please wait 5-10 minutes for the final report.", parse_mode=None)
         except: pass
 
     def _run():
         global playwright_active
-        playwright_active = True
         try:
-            success, msg, _ = run_instahyre_mass_apply(email=email, password=password, skills="Software Engineer Fresher", max_applications=20)
+            success, msg, _ = run_instahyre_mass_apply(
+                email=email, password=password, skills="Software Engineer Fresher",
+                max_applications=20, bot=bot, chat_id=chat_id)
             print(f"[Instahyre] {msg}")
             if bot and chat_id:
                 status_icon = "✅" if success else "❌"
@@ -5922,6 +6003,7 @@ def api_instahyre():
                 except: pass
         finally:
             playwright_active = False
+            _APPLY_LOCK.release()
 
     Thread(target=_run, daemon=True).start()
     return jsonify({"status": "started", "message": "Instahyre Engine launched! It will take 5-10 mins. Results will be sent to Telegram."})
@@ -6333,7 +6415,8 @@ def drain_applier_receipts() -> int:
             continue
         try:
             log_job(rec["url"], rec.get("role") or "AI Agent Application", True,
-                    rec.get("note") or "Auto-Applied via Browser-Use AI Agent")
+                    rec.get("note") or "Auto-Applied via Browser-Use AI Agent",
+                    company=rec.get("company") or None)
             count += 1
         except Exception as _e:
             print(f"[AI Retry] Receipt logging failed: {str(_e)[:120]}")
@@ -6353,7 +6436,8 @@ def _run_ai_agent_once(job_url, job_title, company, dry_run,
         res = applier.apply_sync(job_url, job_title or "Software Developer", company or "Company")
         if not isinstance(res, dict):
             res = {"status": "error", "submitted": False, "message": str(res)[:200]}
-        if res.get("screenshot"):
+        if res.get("screenshot") and (
+                res.get("submitted") or res.get("dry_run") or res.get("status") == "dry_run"):
             try:
                 import proof_store
                 _fname = proof_store.record_screenshot(
@@ -6416,8 +6500,9 @@ def _run_ai_agent_once(job_url, job_title, company, dry_run,
         # Defensive: legacy applier may not emit a receipt; log once if missing.
         if res.get("submitted") and str(app_tracker.get_status(job_url) or "").lower() != "applied":
             log_job(job_url, job_title or "AI Agent Application", True,
-                    "Auto-Applied via Browser-Use AI Agent")
-        if res.get("screenshot"):
+                    "Auto-Applied via Browser-Use AI Agent", company=company or None)
+        if res.get("screenshot") and (
+                res.get("submitted") or res.get("dry_run") or res.get("status") == "dry_run"):
             import proof_store
             _fname = proof_store.record_screenshot(
                 job_url, res["screenshot"], "preview" if dry_run else "ai")
@@ -6458,7 +6543,8 @@ def run_ai_agent_apply(job_url, job_title=None, company=None, dry_run=True,
         print(f"[AI Retry] Canonical ATS URL: {job_url[:90]} -> {_target_url[:90]}")
 
     def _cap_allows():
-        return _cap_check_url_and_canonical(job_url, force=force, canonical=_target_url)
+        return _cap_check_url_and_canonical(job_url, force=force, canonical=_target_url,
+                                            company=company or "")
 
     _cap_ok, _cap_reason = _cap_allows()
     if not _cap_ok:
@@ -6534,6 +6620,7 @@ def run_ai_agent_apply(job_url, job_title=None, company=None, dry_run=True,
     # Re-check cap after a potentially long preview/approval wait.
     _cap_ok, _cap_reason = _cap_allows()
     if not _cap_ok:
+        print(f"[CompanyCap] AI retry skipped {job_url[:80]}: {_cap_reason}")
         return {"status": "skipped", "skipped": True, "submitted": False, "message": _cap_reason}
     if not _APPLY_LOCK.acquire(blocking=False):
         _APPLY_LOCAL.deferred_busy = True
@@ -6561,15 +6648,18 @@ def api_ai_retry():
     if not _normalize_http_url(final_url):
         return {"status": "error", "message": "Invalid resolved URL"}
     force = bool(data.get("force"))
-    dry_run = bool(data.get("dry_run", False))
+    # A global BROWSER_USE_DRY_RUN=1 is a safety switch: it must force dry-run
+    # for dashboard retries too, not just the Telegram branches.
+    _env_dry = os.getenv("BROWSER_USE_DRY_RUN", "").strip().lower() in ("1", "true", "yes", "on")
+    dry_run = _env_dry or bool(data.get("dry_run", False))
     job_title = str(data.get("job_title") or "")[:120]
     company = str(data.get("company") or "")[:120]
     _approval_override = ({"require_approval": bool(data.get("require_approval"))}
                           if isinstance(data.get("require_approval"), bool) else {})
     if not force:
-        _cap_ok, _cap_reason = _cap_check_url_and_canonical(final_url)
+        _cap_ok, _cap_reason = _cap_check_url_and_canonical(final_url, company=company)
         if not _cap_ok:
-            log_job(final_url, "AI Agent Retry", False, _cap_reason)
+            log_job(final_url, "AI Agent Retry", False, _cap_reason, company=company or None)
             return {"status": "skipped", "skipped": True, "message": _cap_reason}
     try:
         from browser_use_applier import BROWSER_USE_AVAILABLE
@@ -7166,6 +7256,7 @@ if bot:
     @bot.message_handler(commands=['instahyre'])
     @admin_only
     def trigger_instahyre(message):
+        global playwright_active
         save_chat_id(message.chat.id)
         text = message.text.replace("/instahyre", "", 1).strip()
         if "|" not in text:
@@ -7175,15 +7266,30 @@ if bot:
         parts = text.split("|", 1)
         email = parts[0].strip()
         password = parts[1].strip()
+
+        if not _APPLY_LOCK.acquire(blocking=False):
+            bot.reply_to(message, "⏳ Another application run is already active. Instahyre not started — try again shortly.")
+            return
+        playwright_active = True
         
-        bot.reply_to(message, "🚀 *Instahyre Mass-Applier Activated!* 🚀\n\nBooting up the headless browser... This will take about 5-10 minutes to finish applying to 20 jobs. I'll notify you when it's done!", parse_mode=None)
+        try:
+            bot.reply_to(message, "🚀 *Instahyre Mass-Applier Activated!* 🚀\n\nBooting up the headless browser... This will take about 5-10 minutes to finish applying to 20 jobs. I'll notify you when it's done!", parse_mode=None)
+        except Exception:
+            pass
         
         def run_engine():
-            success, result_msg, _ = run_instahyre_mass_apply(email=email, password=password, skills="Software Engineer Fresher", max_applications=20)
-            if success:
-                bot.send_message(message.chat.id, f"✅ *Instahyre Campaign Complete!*\n\n{result_msg}", parse_mode=None)
-            else:
-                bot.send_message(message.chat.id, f"❌ *Instahyre Campaign Failed*\n\n{result_msg}", parse_mode=None)
+            global playwright_active
+            try:
+                success, result_msg, _ = run_instahyre_mass_apply(
+                    email=email, password=password, skills="Software Engineer Fresher",
+                    max_applications=20, bot=bot, chat_id=message.chat.id)
+                if success:
+                    bot.send_message(message.chat.id, f"✅ *Instahyre Campaign Complete!*\n\n{result_msg}", parse_mode=None)
+                else:
+                    bot.send_message(message.chat.id, f"❌ *Instahyre Campaign Failed*\n\n{result_msg}", parse_mode=None)
+            finally:
+                playwright_active = False
+                _APPLY_LOCK.release()
                 
         Thread(target=run_engine, daemon=True).start()
 
@@ -8121,6 +8227,7 @@ if bot:
                                                          f"<i>{html.escape(str(res.get('message', ''))[:600])}</i>", parse_mode="HTML")
                             except Exception:
                                 pass
+                            return
                         if res.get("status") == "success" and res.get("submitted", True):
                             confirm_card = (
                                 f"🎉 <b>AI APPLICATION SUBMITTED!</b> 🚀\n"
@@ -8141,10 +8248,26 @@ if bot:
                                 except Exception:
                                     pass
                             return
+                        # Ambiguous AI result: never fall through to a live
+                        # Playwright submit (double-submit risk), and never fall
+                        # back when dry-run is the default.
+                        _st = res.get("status") or "error"
+                        if _st in ("incomplete", "error") or _bu_dry:
+                            log_job(final_url, "Telegram alert AI apply", False,
+                                    str(res.get("message") or f"AI agent did not submit ({_st})")[:180],
+                                    is_failed=True)
+                            bot.send_message(chat_id, f"⚠️ AI agent did not confirm submission ({_st}) for:\n{final_url}\n\n"
+                                                      f"{str(res.get('message') or '')[:300]}\n\n"
+                                                      "Not retrying automatically with Playwright to avoid a double submit.")
+                            return
                 except Exception as bu_err:
                     print(f"[BrowserUse Callback] Notice: {bu_err}")
 
-                # 2. Fallback to standard apply
+                # 2. Fallback to standard apply (only when live mode is explicitly enabled)
+                if os.getenv("BROWSER_USE_DRY_RUN", "1").strip().lower() not in ("0", "false", "no"):
+                    bot.send_message(chat_id, f"🧪 AI dry-run is enabled but the AI agent could not run "
+                                              f"(missing GEMINI_API_KEY or browser-use). Not submitting live:\n{final_url}")
+                    return
                 success = run_playwright_apply(final_url, "Callback apply requested by user")
                 if success:
                     log_job(final_url, "Telegram alert apply", True, "Applied from Telegram alert button")
@@ -8815,11 +8938,26 @@ if bot:
                                 except Exception as ss_err:
                                     print(f"[BrowserUse] Screenshot send notice: {ss_err}")
                             return
-                        print(f"[BrowserUse] Concluded with: {res.get('message')}. Proceeding with standard fallback.")
+                        # Ambiguous AI result: never fall through to a live
+                        # Playwright submit (double-submit risk), and never fall
+                        # back when dry-run is the default.
+                        if st in ("incomplete", "error") or _bu_dry:
+                            log_job(final_url, "Telegram /apply", False,
+                                    str(res.get("message") or f"AI agent did not submit ({st})")[:180],
+                                    is_failed=True)
+                            bot.send_message(chat_id, f"⚠️ AI agent did not confirm submission ({st}) for:\n{final_url}\n\n"
+                                                      f"{str(res.get('message') or '')[:300]}\n\n"
+                                                      "Not retrying automatically with Playwright to avoid a double submit.")
+                            return
                 except Exception as bu_err:
                     print(f"[BrowserUse] Notice: {bu_err}")
 
-                # 2. Fallback to existing Playwright form filler
+                # 2. Fallback to existing Playwright form filler (only when live
+                #    mode is explicitly enabled; the default is dry-run).
+                if os.getenv("BROWSER_USE_DRY_RUN", "1").strip().lower() not in ("0", "false", "no"):
+                    bot.send_message(message.chat.id, f"🧪 AI dry-run is enabled but the AI agent could not run "
+                                                      f"(missing GEMINI_API_KEY or browser-use). Not submitting live:\n{final_url}")
+                    return
                 if any(domain in final_url.lower() for domain in UNSUPPORTED_DOMAINS):
                     bot.send_message(message.chat.id, f"⚠️ Notice: The platform or link ({final_url}) requires manual direct apply.")
                     log_job(final_url, "Manual /apply", False, "Unsupported platform or social media")

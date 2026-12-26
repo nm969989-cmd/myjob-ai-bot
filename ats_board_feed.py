@@ -266,7 +266,8 @@ def fetch_board(board: dict, timeout: float = 10.0, session=None) -> list[dict]:
                 "url": canonical,
                 "location": str(loc or "").strip(),
                 "description": _strip_html(j.get("content") or "")[:15000],
-                "posted_ts": _parse_iso_ts(j.get("updated_at")),
+                "posted_ts": _parse_iso_ts(
+                    j.get("first_published") or j.get("created_at") or j.get("updated_at")),
             })
 
     elif ats_t == "lever":
@@ -350,7 +351,11 @@ def matches_filters(
     now_ts: Optional[float] = None,
 ) -> bool:
     title = (job.get("title") or "").lower()
-    loc_text = f"{job.get('location', '')} {job.get('title', '')}".lower()
+    # Location matching is word-boundary aware (substring matching made
+    # "Indianapolis" satisfy "india"). Prefer the location field; fall back to
+    # the title only when the feed provides no location at all.
+    _loc_field = (job.get("location") or "").strip().lower()
+    loc_text = _loc_field or title
 
     # Include keywords (boundary-aware title match — '*' matches everything).
     # Boundary matching prevents 'intern' from matching 'Internal Audit' while
@@ -375,11 +380,16 @@ def matches_filters(
         locs = [l.strip().lower() for l in loc_raw.split(",") if l.strip()]
         if locs:
             india_locs = [l for l in locs if l != "remote"]
-            matched = any(l in loc_text for l in locs)
+            def _loc_match(tokens):
+                for tok in tokens:
+                    if re.search(r"(?<![a-z0-9])" + re.escape(tok) + r"(?![a-z0-9])", loc_text):
+                        return True
+                return False
+            matched = _loc_match(locs)
             # Only require an India token alongside "remote" when the operator
             # actually configured India locations; a bare "remote" allowlist
             # must accept any remote role rather than rejecting everything.
-            if matched and "remote" in locs and india_locs and not any(l in loc_text for l in india_locs):
+            if matched and "remote" in locs and india_locs and not _loc_match(india_locs):
                 matched = False
             if not matched:
                 return False
@@ -425,8 +435,15 @@ def _save_state(path: str, state: dict) -> None:
         pass
 
 
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, "") or default)
+    except (TypeError, ValueError):
+        return default
+
+
 def poll_and_enqueue(
-    enqueue_fn: Callable[[str], None],
+    enqueue_fn: Callable[[str], Optional[bool]],
     is_seen_url: Optional[Callable[[str], bool]] = None,
     notify_fn: Optional[Callable[[dict], None]] = None,
     max_total: Optional[int] = None,
@@ -437,9 +454,14 @@ def poll_and_enqueue(
 ) -> dict:
     """Poll configured boards once, enqueue fresh matching jobs, persist dedupe state.
 
+    ``enqueue_fn`` may return ``False`` to signal the job was rejected (e.g.
+    company cap). Only truthy / ``None`` returns are treated as queued, so a
+    rejected job is not marked seen, counted, or alerted.
+
     Never raises for per-board HTTP failures — records them in ``stats['errors']``.
     """
-    stats = {"boards_configured": 0, "boards_checked": 0, "candidates": 0, "enqueued": 0, "errors": []}
+    stats = {"boards_configured": 0, "boards_checked": 0, "candidates": 0,
+             "enqueued": 0, "cap_skipped": 0, "errors": []}
     if not is_enabled():
         return stats
 
@@ -449,9 +471,9 @@ def poll_and_enqueue(
         return stats
 
     if max_total is None:
-        max_total = int(os.getenv("ATS_FEED_MAX_PER_CYCLE", str(DEFAULT_MAX_PER_CYCLE)) or DEFAULT_MAX_PER_CYCLE)
+        max_total = _env_int("ATS_FEED_MAX_PER_CYCLE", DEFAULT_MAX_PER_CYCLE)
     if max_per_board is None:
-        max_per_board = int(os.getenv("ATS_FEED_MAX_PER_BOARD", str(DEFAULT_MAX_PER_BOARD)) or DEFAULT_MAX_PER_BOARD)
+        max_per_board = _env_int("ATS_FEED_MAX_PER_BOARD", DEFAULT_MAX_PER_BOARD)
     max_total = max(1, int(max_total))
     max_per_board = max(1, int(max_per_board))
 
@@ -505,9 +527,12 @@ def poll_and_enqueue(
                     break
                 cache_jd(j["url"], j.get("description") or "")
                 try:
-                    enqueue_fn(j["url"])
+                    queued = enqueue_fn(j["url"])
                 except Exception as e:
                     stats["errors"].append(f"enqueue {j['url']}: {str(e)[:80]}")
+                    continue
+                if queued is False:
+                    stats["cap_skipped"] += 1
                     continue
                 seen_keys[j["key"]] = now
                 seen_urls_this_run.add(j["url"])

@@ -104,14 +104,24 @@ def _prune_map_unlocked(data: dict, max_entries: int = MAX_ENTRIES) -> dict:
                         os.remove(full)
                 except OSError:
                     pass
+            elif name not in kept_files and name.startswith("apply_"):
+                # Raw AI-applier screenshots are not map-managed; prune old ones.
+                try:
+                    if now - os.path.getmtime(full) > 7 * 86400:
+                        os.remove(full)
+                except OSError:
+                    pass
     except OSError:
         pass
     return keep
 
 
-def record_screenshot(job_url: str, src_path: str, keep_name_prefix: str = "applied") -> str | None:
+def record_screenshot(job_url: str, src_path: str, keep_name_prefix: str = "applied",
+                      alias_urls=None) -> str | None:
     """Copy ``src_path`` into ``screenshots/`` and associate it with ``job_url``.
 
+    ``alias_urls`` maps additional URLs (e.g. the original aggregator link and
+    its canonical ATS URL) to the same stored file without duplicating it.
     Returns the stored basename, or None when the source file is missing/invalid.
     """
     if not job_url or not src_path or not os.path.isfile(src_path):
@@ -137,7 +147,11 @@ def record_screenshot(job_url: str, src_path: str, keep_name_prefix: str = "appl
                     pass
         with _LOCK:
             data = _load_map()
-            data[str(job_url)] = {"file": fname, "ts": time.time()}
+            ts = time.time()
+            data[str(job_url)] = {"file": fname, "ts": ts}
+            for _alias in (alias_urls or []):
+                if _alias and str(_alias) != str(job_url):
+                    data[str(_alias)] = {"file": fname, "ts": ts}
             try:
                 data = _prune_map_unlocked(data, MAX_ENTRIES)
             except Exception:
