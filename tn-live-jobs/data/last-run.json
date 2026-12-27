@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-27T11:58:00.195Z",
-  "finished_at": "2026-12-27T12:01:26.404Z",
-  "duration_seconds": 94,
-  "validate_seconds": 112,
+  "started_at": "2026-12-27T18:33:27.967Z",
+  "finished_at": "2026-12-27T18:36:50.973Z",
+  "duration_seconds": 87,
+  "validate_seconds": 116,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 89,
-  "new_jobs": 11,
-  "removed_jobs": 11,
-  "login_required": 0,
+  "verified_jobs": 119,
+  "new_jobs": 4,
+  "removed_jobs": 4,
+  "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 89,
-    "loginRequired": 0,
-    "dead": 33,
+    "live": 119,
+    "loginRequired": 1,
+    "dead": 29,
     "noSignal": 1,
     "redirected": 0,
     "documents": 14,
-    "unreachable": 27
+    "unreachable": 0
   },
   "source_status": [
     {
@@ -183,8 +183,8 @@
       "id": "kyndryl.com",
       "label": "kyndryl.com",
       "tier": 1,
-      "status": "no_listings",
-      "detail": "0 opening(s) in Tamil Nadu"
+      "status": "unreachable",
+      "detail": "HTTP 429 for https://kyndryl.wd5.myworkdayjobs.com/wday/cxs/kyndryl/KyndrylProfessionalCareers/jobs"
     },
     {
       "id": "madurai.nic.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "169 job(s) from 11 search request(s)"
+      "detail": "150 job(s) from 10 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -348,7 +348,7 @@
     "naukri": 170,
     "apna": 150,
     "indeed": 0,
-    "linkedin": 169
+    "linkedin": 150
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 194
+  "dropped_records": 187
 }
