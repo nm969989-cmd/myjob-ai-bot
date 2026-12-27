@@ -1,10 +1,10 @@
 {
   "status": "ok",
-  "started_at": "2026-12-27T00:01:58.964Z",
-  "finished_at": "2026-12-27T00:05:28.725Z",
-  "duration_seconds": 89,
-  "validate_seconds": 120,
-  "trigger": "GitHub Actions (push)",
+  "started_at": "2026-12-27T11:58:00.195Z",
+  "finished_at": "2026-12-27T12:01:26.404Z",
+  "duration_seconds": 94,
+  "validate_seconds": 112,
+  "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
     "fresher",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 84,
-  "new_jobs": 19,
-  "removed_jobs": 19,
-  "login_required": 1,
+  "verified_jobs": 89,
+  "new_jobs": 11,
+  "removed_jobs": 11,
+  "login_required": 0,
   "validate_stats": {
     "checked": 150,
-    "live": 84,
-    "loginRequired": 1,
+    "live": 89,
+    "loginRequired": 0,
     "dead": 33,
     "noSignal": 1,
     "redirected": 0,
-    "documents": 15,
-    "unreachable": 31
+    "documents": 14,
+    "unreachable": 27
   },
   "source_status": [
     {
@@ -225,8 +225,8 @@
       "id": "thanjavur.nic.in",
       "label": "thanjavur.nic.in",
       "tier": 1,
-      "status": "ok",
-      "detail": "1 notice(s) on Thanjavur District portal"
+      "status": "no_listings",
+      "detail": "0 notice(s) on Thanjavur District portal"
     },
     {
       "id": "thoothukudi.nic.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "154 job(s) from 9 category page(s)"
+      "detail": "150 job(s) from 9 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "150 job(s) from 11 search request(s)"
+      "detail": "169 job(s) from 11 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -342,13 +342,13 @@
     }
   ],
   "per_source": {
-    "govt-tn": 15,
+    "govt-tn": 14,
     "company-careers": 3,
     "tech-ats": 58,
     "naukri": 170,
-    "apna": 154,
+    "apna": 150,
     "indeed": 0,
-    "linkedin": 150
+    "linkedin": 169
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 189
+  "dropped_records": 194
 }
