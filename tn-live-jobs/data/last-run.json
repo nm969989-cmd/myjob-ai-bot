@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-28T23:29:38.846Z",
-  "finished_at": "2026-12-28T23:33:02.346Z",
-  "duration_seconds": 89,
-  "validate_seconds": 115,
+  "started_at": "2026-12-29T13:50:14.189Z",
+  "finished_at": "2026-12-29T13:53:23.969Z",
+  "duration_seconds": 77,
+  "validate_seconds": 113,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 84,
-  "new_jobs": 8,
-  "removed_jobs": 8,
+  "verified_jobs": 77,
+  "new_jobs": 32,
+  "removed_jobs": 32,
   "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 84,
+    "live": 77,
     "loginRequired": 1,
-    "dead": 32,
-    "noSignal": 1,
+    "dead": 31,
+    "noSignal": 4,
     "redirected": 0,
-    "documents": 11,
-    "unreachable": 32
+    "documents": 10,
+    "unreachable": 37
   },
   "source_status": [
     {
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "14 opening(s) in Tamil Nadu"
+      "detail": "15 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -190,8 +190,8 @@
       "id": "madurai.nic.in",
       "label": "Madurai District Collectorate",
       "tier": 1,
-      "status": "ok",
-      "detail": "1 notice(s) on Madurai District portal"
+      "status": "no_listings",
+      "detail": "0 notice(s) on Madurai District portal"
     },
     {
       "id": "paypal.com",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "155 job(s) from 9 category page(s)"
+      "detail": "159 job(s) from 7 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,24 +331,24 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "168 job(s) from 11 search request(s)"
+      "detail": "44 job(s) from 6 search request(s)"
     },
     {
       "id": "naukri.com",
       "label": "Naukri.com",
       "tier": 2,
-      "status": "blocked",
-      "detail": "headless browser unavailable in this environment"
+      "status": "ok",
+      "detail": "170 job(s) from 5 search page(s)"
     }
   ],
   "per_source": {
-    "govt-tn": 11,
+    "govt-tn": 10,
     "company-careers": 3,
-    "tech-ats": 59,
-    "naukri": 88,
-    "apna": 155,
+    "tech-ats": 60,
+    "naukri": 170,
+    "apna": 159,
     "indeed": 0,
-    "linkedin": 168
+    "linkedin": 44
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 155
+  "dropped_records": 119
 }
