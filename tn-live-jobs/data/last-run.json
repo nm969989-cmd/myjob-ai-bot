@@ -1,8 +1,8 @@
 {
   "status": "ok",
-  "started_at": "2026-12-29T20:55:33.675Z",
-  "finished_at": "2026-12-29T20:58:52.607Z",
-  "duration_seconds": 91,
+  "started_at": "2026-12-30T13:01:13.073Z",
+  "finished_at": "2026-12-30T13:04:18.930Z",
+  "duration_seconds": 77,
   "validate_seconds": 108,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 113,
-  "new_jobs": 15,
-  "removed_jobs": 15,
+  "verified_jobs": 112,
+  "new_jobs": 23,
+  "removed_jobs": 23,
   "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 113,
+    "live": 112,
     "loginRequired": 1,
-    "dead": 33,
-    "noSignal": 2,
+    "dead": 36,
+    "noSignal": 1,
     "redirected": 0,
     "documents": 10,
-    "unreachable": 1
+    "unreachable": 0
   },
   "source_status": [
     {
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "159 job(s) from 7 category page(s)"
+      "detail": "154 job(s) from 7 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "165 job(s) from 12 search request(s)"
+      "detail": "63 job(s) from 7 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -346,9 +346,9 @@
     "company-careers": 3,
     "tech-ats": 60,
     "naukri": 170,
-    "apna": 159,
+    "apna": 154,
     "indeed": 0,
-    "linkedin": 165
+    "linkedin": 63
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 175
+  "dropped_records": 127
 }
