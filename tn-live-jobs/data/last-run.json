@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-30T13:01:13.073Z",
-  "finished_at": "2026-12-30T13:04:18.930Z",
-  "duration_seconds": 77,
-  "validate_seconds": 108,
+  "started_at": "2026-12-30T20:23:04.338Z",
+  "finished_at": "2026-12-30T20:26:10.937Z",
+  "duration_seconds": 71,
+  "validate_seconds": 116,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 112,
-  "new_jobs": 23,
-  "removed_jobs": 23,
+  "verified_jobs": 77,
+  "new_jobs": 15,
+  "removed_jobs": 15,
   "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 112,
+    "live": 77,
     "loginRequired": 1,
-    "dead": 36,
-    "noSignal": 1,
+    "dead": 30,
+    "noSignal": 5,
     "redirected": 0,
     "documents": 10,
-    "unreachable": 0
+    "unreachable": 37
   },
   "source_status": [
     {
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "15 opening(s) in Tamil Nadu"
+      "detail": "14 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -331,24 +331,24 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "63 job(s) from 7 search request(s)"
+      "detail": "43 job(s) from 6 search request(s)"
     },
     {
       "id": "naukri.com",
       "label": "Naukri.com",
       "tier": 2,
-      "status": "ok",
-      "detail": "170 job(s) from 5 search page(s)"
+      "status": "blocked",
+      "detail": "headless browser unavailable in this environment"
     }
   ],
   "per_source": {
     "govt-tn": 10,
     "company-careers": 3,
-    "tech-ats": 60,
-    "naukri": 170,
+    "tech-ats": 59,
+    "naukri": 90,
     "apna": 154,
     "indeed": 0,
-    "linkedin": 63
+    "linkedin": 43
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 127
+  "dropped_records": 80
 }
