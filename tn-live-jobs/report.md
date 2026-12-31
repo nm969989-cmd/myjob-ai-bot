@@ -1,17 +1,17 @@
 # Tamil Nadu Live Jobs - run summary
 
-- **Started:** 2026-12-31T13:22:20.751Z
-- **Finished:** 2026-12-31T13:25:33.258Z
+- **Started:** 2026-12-31T20:39:05.999Z
+- **Finished:** 2026-12-31T20:42:14.194Z
 - **Duration:** 73 s
 - **Trigger:** GitHub Actions (schedule)
 - **Search:** keywords = software developer, fresher, data analyst, accountant, data entry, nurse, teacher, sales executive | cities = Tiruvannamalai, Vellore, Puducherry, Chennai, Coimbatore, Madurai, Trichy, Salem, Tirunelveli, Erode, Thanjavur, Tiruppur, Hosur, Kanchipuram, Dindigul, Karur, Nagercoil, Thoothukudi, Cuddalore, Ranipet, Sivakasi, Kumbakonam, Neyveli, Namakkal, Dharmapuri, Krishnagiri, Tiruvallur, Tirupattur, Villupuram, Kallakurichi, Tenkasi, Theni, Ramanathapuram, Sivagangai, Pudukkottai, Perambalur, Ariyalur, Nagapattinam, Tiruvarur, Nilgiris, Tamil Nadu
-- **Live verified jobs: 109** (kept this run: 150, new: 22, gone since last run: 22)
+- **Live verified jobs: 70** (kept this run: 150, new: 3, gone since last run: 3)
 
 ## Results per source
 
 | Source | Tier | Status | Found | In this run | Note |
 | --- | --- | --- | --- | --- | --- |
-| astrazeneca.com | 1 | :white_check_mark: ok | 8 | 6 | 14 opening(s) in Tamil Nadu |
+| astrazeneca.com | 1 | :white_check_mark: ok | 7 | 5 | 12 opening(s) in Tamil Nadu |
 | Avery Dennison | 1 | :white_check_mark: ok | 0 | 5 | 5 opening(s) in Tamil Nadu |
 | chennai.nic.in | 1 | :grey_question: no listings | 0 | 0 | 0 notice(s) on Chennai District portal |
 | Cognizant | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
@@ -45,9 +45,9 @@
 | vellore.nic.in | 1 | :white_check_mark: ok | 0 | 2 | 2 notice(s) on Vellore District portal |
 | Wipro | 1 | :x: blocked | 0 | 0 | no job records could be read from this site |
 | Zoho Corporation | 1 | :white_check_mark: ok | 0 | 2 | 2 India opening(s) |
-| apna.co | 2 | :white_check_mark: ok | 47 | 42 | 152 job(s) from 7 category page(s) |
+| apna.co | 2 | :white_check_mark: ok | 48 | 41 | 152 job(s) from 7 category page(s) |
 | Indeed India | 2 | :x: blocked | 0 | 0 | bot protection answered HTTP 403 on 4 request(s); source disabled |
-| LinkedIn Jobs | 2 | :white_check_mark: ok | 0 | 10 | 20 job(s) from 4 search request(s) |
+| LinkedIn Jobs | 2 | :white_check_mark: ok | 0 | 12 | 24 job(s) from 5 search request(s) |
 | Naukri.com | 2 | :white_check_mark: ok | 39 | 42 | 170 job(s) from 5 search page(s) |
 
 _"Found" = usable records this site offered; "In this run" = how many survived the per-run cap._
@@ -57,63 +57,27 @@ _"Found" = usable records this site offered; "In this run" = how many survived t
 | Check | Count |
 | --- | --- |
 | Links re-opened | 150 |
-| :white_check_mark: Verified live | 109 |
+| :white_check_mark: Verified live | 70 |
 | Government documents verified | 10 |
 | Login required (kept, not published) | 1 |
-| Page did not look like a job (no_job_signal) | 7 |
+| Page did not look like a job (no_job_signal) | 6 |
 | Redirected elsewhere | 0 |
 | Dead link (HTTP 4xx/5xx) | 33 |
-| Could not be reached | 0 |
+| Could not be reached | 40 |
 
-## New this run (22)
+## New this run (3)
 
 | Title | Company | City | Category | Verified | Apply |
 | --- | --- | --- | --- | --- | --- |
-| Vacancy for Support Person under POSCO Act in District Chil… | Government of Tamil Nadu | Madurai | Government | yes | https://cdn.s3waas.gov.in/s3f5f8590cd58a54e94377e6ae2eded4d9/uploads/2026/12/17987190576574.pdf |
-| Group Leader of Technical Support and Services | Robert Bosch India | Kanchipuram | Engineering & Manufacturing | yes | https://jobs.smartrecruiters.com/BoschGroup/744000169502229 |
-| Senior Software Developer / Engineer React | Thomson Reuters | Tamil Nadu | Software | yes | https://www.naukri.com/job-listings-senior-software-developer-engineer-react-thomson-reuters-bengaluru-4-to-6-years-300126506691 |
-| Software Developers | Oshin Infotech Services | Tamil Nadu | Software | yes | https://www.naukri.com/job-listings-software-developers-oshin-infotech-services-private-limited-new-delhi-0-to-3-years-311226504135 |
-| React JS Developer | Askan Technologies | Puducherry | Software | yes | https://www.naukri.com/job-listings-react-js-developer-askan-technologies-puducherry-1-to-6-years-081024500684 |
-| Flutter Developer / Hybrid App Developer | Askan Technologies | Puducherry | Software | yes | https://www.naukri.com/job-listings-flutter-developer-hybrid-app-developer-askan-technologies-puducherry-1-to-6-years-071024502958 |
-| Angular Developer | Askan Technologies | Puducherry | Software | yes | https://www.naukri.com/job-listings-angular-developer-askan-technologies-puducherry-1-to-6-years-071024502954 |
-| WordPress Developer & CMS Developer | Askan Technologies | Puducherry | Software | yes | https://www.naukri.com/job-listings-wordpress-developer-cms-developer-askan-technologies-puducherry-1-to-6-years-071024502955 |
-| React Native Developer | Askan Technologies | Puducherry | Software | yes | https://www.naukri.com/job-listings-react-native-developer-askan-technologies-puducherry-1-to-6-years-071024502956 |
-| MSSQL Database Administrator & Developer | Askan Technologies | Puducherry | Software | yes | https://www.naukri.com/job-listings-mssql-database-administrator-developer-askan-technologies-puducherry-1-to-4-years-071024502960 |
-| Accountant/ Accounts Executive | Synmac Consultants Private Limited | Chennai | Accounting & Finance | yes | https://apna.co/job/chennai-region/accountant-accounts-executive-530227205 |
-| Key Account Manager | Lobb Transport | Tamil Nadu | Other | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/key-account-manager-747486291 |
-| Relationship Manager | Wealthy | Tamil Nadu | Sales & Marketing | no (http_481) | https://apna.co/job/bengaluru-bangalore-region/relationship-manager-421212329 |
-| Team Leader | Daily Gong Financial Service Limit… | Chennai | Other | no (http_481) | https://apna.co/job/chennai-region/team-leader-326283246 |
-| Laser Cutting Machine Operator | Pradeep Stainless India Pvt Ltd | Chennai | Engineering & Manufacturing | no (http_481) | https://apna.co/job/chennai-region/laser-cutting-machine-operator-378822056 |
-| Account Executive (Accounting) | The Banyan Hr Consults Chennai | Chennai | Accounting & Finance | no (http_481) | https://apna.co/job/chennai-region/account-executive-accounting-242998705 |
-| Accountant/ Accounts Executive | B Sage Communications | Chennai | Accounting & Finance | no (http_481) | https://apna.co/job/chennai-region/accountant-accounts-executive-13495399 |
-| MIS Coordinator | Atria Convergence Technologies | Chennai | Other | no (http_481) | https://apna.co/job/chennai-region/mis-coordinator-255396981 |
-| Engineer - Data Management | Eaton | Puducherry | Other | no (http_429) | https://in.linkedin.com/jobs/view/engineer-data-management-at-eaton-4505078395 |
-| Associate Engineer - Veeva QDocs and QMS Specialist | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Associate-Engineer---Veeva-QDocs-and-QMS-Specialist_R-266588-1 |
-| Associate Engineer - IT SIPAT | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Associate-Engineer---IT-SIPAT_R-266783-1 |
-| Director, Hardware Asset Management | AstraZeneca | Chennai | Other | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/ETS---Change-Management---Infra-Lifecycle-Lead---Chennai---Guadalajara_R-264641-1 |
+| Medical Coding Jobs for Bioinfomatics and Biochemistry Grad… | Achievers Spot | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-and-biochemistry-graduates-at-achievers-spot-4463824652 |
+| Medical Coding jobs for Bioinfomatics,Biochemistry,Microbio… | Achievers Spot | Tiruvannamalai | Other | no (http_429) | https://in.linkedin.com/jobs/view/medical-coding-jobs-for-bioinfomatics-biochemistry-microbiology-graduates-at-achievers-spot-4490263880 |
+| Senior Consultant - XR Unity Developer | AstraZeneca | Chennai | Software | no (no_job_signal) | https://astrazeneca.wd3.myworkdayjobs.com/Careers/job/India---Chennai/Senior-Consultant---XR-Unity-Developer_R-266374-1 |
 
-## Gone since last run (22)
+## Gone since last run (3)
 
-- Development Engineer 2 (Comcast)
-- Software Engineer - Fullstack (PayPal)
-- Software Engineer, Fullstack (PayPal)
-- .Net Senior Developer (NCR Voyix)
-- Full Stack Developer-Angular (UST)
-- Software Development Engineer II, Amazon Now (Tez) (Amazon)
-- Dechen Openings - Senior/Lead JAVA Full Stack developers - Chennai! (Dechen Consulting)
-- PHP Developer (Askan Technologies)
-- Jr. Programmer / Developer (Larsen & Toubro)
-- Pytho Back-end Developer (Kavi India)
-- Medical Coding jobs for Bioinfomatics,Biochemistry,Microbiology gradu… (Achievers Spot)
-- Python Backend Developer (Kavi India)
-- Web Developer (Digitalfactoryindia)
-- Medical Coding Jobs for Bioinfomatics and Biochemistry Graduates (Achievers Spot)
-- Sr. Software Engineer (Python) (BigThinkCode)
-- Creative Design - Graphic Designer (eOrbitor Technologies)
-- Sales Team Lead (Keertana Finserv Private Limited)
-- Software Developer (Coaxial Global Services)
-- District Health Society, Tiruppur District – Recruitment for various … (Government of Tamil Nadu)
-- Junior Software Developer (Fresher) (Cotech Innovations)
+- A&R IT Platform Integration Engineer - MuleSoft/Snaplogic (AstraZeneca)
+- Director, Hardware Asset Management (AstraZeneca)
+- MIS Coordinator (Atria Convergence Technologies)
 
 ## Data integrity
 

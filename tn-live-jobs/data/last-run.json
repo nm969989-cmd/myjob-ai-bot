@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-31T13:22:20.751Z",
-  "finished_at": "2026-12-31T13:25:33.258Z",
+  "started_at": "2026-12-31T20:39:05.999Z",
+  "finished_at": "2026-12-31T20:42:14.194Z",
   "duration_seconds": 73,
-  "validate_seconds": 119,
+  "validate_seconds": 115,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 109,
-  "new_jobs": 22,
-  "removed_jobs": 22,
+  "verified_jobs": 70,
+  "new_jobs": 3,
+  "removed_jobs": 3,
   "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 109,
+    "live": 70,
     "loginRequired": 1,
     "dead": 33,
-    "noSignal": 7,
+    "noSignal": 6,
     "redirected": 0,
     "documents": 10,
-    "unreachable": 0
+    "unreachable": 40
   },
   "source_status": [
     {
@@ -79,7 +79,7 @@
       "label": "astrazeneca.com",
       "tier": 1,
       "status": "ok",
-      "detail": "14 opening(s) in Tamil Nadu"
+      "detail": "12 opening(s) in Tamil Nadu"
     },
     {
       "id": "averydennison.com",
@@ -331,7 +331,7 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "20 job(s) from 4 search request(s)"
+      "detail": "24 job(s) from 5 search request(s)"
     },
     {
       "id": "naukri.com",
@@ -344,11 +344,11 @@
   "per_source": {
     "govt-tn": 10,
     "company-careers": 3,
-    "tech-ats": 60,
+    "tech-ats": 58,
     "naukri": 170,
     "apna": 152,
     "indeed": 0,
-    "linkedin": 20
+    "linkedin": 24
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
