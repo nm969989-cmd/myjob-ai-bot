@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "started_at": "2026-12-30T20:23:04.338Z",
-  "finished_at": "2026-12-30T20:26:10.937Z",
-  "duration_seconds": 71,
-  "validate_seconds": 116,
+  "started_at": "2026-12-31T13:22:20.751Z",
+  "finished_at": "2026-12-31T13:25:33.258Z",
+  "duration_seconds": 73,
+  "validate_seconds": 119,
   "trigger": "GitHub Actions (schedule)",
   "keywords": [
     "software developer",
@@ -59,19 +59,19 @@
     "Tamil Nadu"
   ],
   "scraped_records": 150,
-  "verified_jobs": 77,
-  "new_jobs": 15,
-  "removed_jobs": 15,
+  "verified_jobs": 109,
+  "new_jobs": 22,
+  "removed_jobs": 22,
   "login_required": 1,
   "validate_stats": {
     "checked": 150,
-    "live": 77,
+    "live": 109,
     "loginRequired": 1,
-    "dead": 30,
-    "noSignal": 5,
+    "dead": 33,
+    "noSignal": 7,
     "redirected": 0,
     "documents": 10,
-    "unreachable": 37
+    "unreachable": 0
   },
   "source_status": [
     {
@@ -190,8 +190,8 @@
       "id": "madurai.nic.in",
       "label": "Madurai District Collectorate",
       "tier": 1,
-      "status": "no_listings",
-      "detail": "0 notice(s) on Madurai District portal"
+      "status": "ok",
+      "detail": "1 notice(s) on Madurai District portal"
     },
     {
       "id": "paypal.com",
@@ -205,7 +205,7 @@
       "label": "Robert Bosch India",
       "tier": 1,
       "status": "ok",
-      "detail": "16 opening(s) in Tamil Nadu"
+      "detail": "17 opening(s) in Tamil Nadu"
     },
     {
       "id": "salem.nic.in",
@@ -247,7 +247,7 @@
       "label": "tiruppur.nic.in",
       "tier": 1,
       "status": "ok",
-      "detail": "2 notice(s) on Tiruppur District portal"
+      "detail": "1 notice(s) on Tiruppur District portal"
     },
     {
       "id": "tnvelaivaaippu.gov.in",
@@ -317,7 +317,7 @@
       "label": "apna.co",
       "tier": 2,
       "status": "ok",
-      "detail": "154 job(s) from 7 category page(s)"
+      "detail": "152 job(s) from 7 category page(s)"
     },
     {
       "id": "indeed.co.in",
@@ -331,24 +331,24 @@
       "label": "LinkedIn Jobs",
       "tier": 2,
       "status": "ok",
-      "detail": "43 job(s) from 6 search request(s)"
+      "detail": "20 job(s) from 4 search request(s)"
     },
     {
       "id": "naukri.com",
       "label": "Naukri.com",
       "tier": 2,
-      "status": "blocked",
-      "detail": "headless browser unavailable in this environment"
+      "status": "ok",
+      "detail": "170 job(s) from 5 search page(s)"
     }
   ],
   "per_source": {
     "govt-tn": 10,
     "company-careers": 3,
-    "tech-ats": 59,
-    "naukri": 90,
-    "apna": 154,
+    "tech-ats": 60,
+    "naukri": 170,
+    "apna": 152,
     "indeed": 0,
-    "linkedin": 43
+    "linkedin": 20
   },
   "dead_domains": {
     "tn.gov.in": "fetch failed for https://www.tn.gov.in/job_opportunity_list.php: fetch failed",
@@ -358,5 +358,5 @@
     "employment.tn.gov.in": "fetch failed for https://employment.tn.gov.in/: fetch failed",
     "protnnetc.tn.gov.in": "fetch failed for https://protnnetc.tn.gov.in/: fetch failed"
   },
-  "dropped_records": 80
+  "dropped_records": 103
 }
